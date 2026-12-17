@@ -1,0 +1,123 @@
+{
+  "skill": "notebook-distill",
+  "version": "2.1.0",
+  "pass_criteria": {
+    "runs_per_query": 3,
+    "should_trigger_min_rate": 0.67,
+    "should_not_trigger_max_rate": 0.33
+  },
+  "queries": [
+    {
+      "id": "TR-01",
+      "split": "train",
+      "category": "explicit_active_notebook",
+      "should_trigger": true,
+      "query": "@notebook-distill",
+      "notes": "Bare invocation inside an active Gemini Notebook on Turn 1."
+    },
+    {
+      "id": "TR-02",
+      "split": "train",
+      "category": "explicit_standalone_target",
+      "should_trigger": true,
+      "query": "@notebook-distill distill -> ProjectAtlas",
+      "notes": "Standalone chat invocation with explicit target notebook."
+    },
+    {
+      "id": "TR-03",
+      "split": "train",
+      "category": "natural_language_distill",
+      "should_trigger": true,
+      "query": "Distill this conversation into a versioned canonical Markdown file and save it to my Gemini Notebook.",
+      "notes": "Implicit trigger matching canonical Markdown + Gemini Notebook distillation."
+    },
+    {
+      "id": "TR-04",
+      "split": "train",
+      "category": "natural_language_turn1_audit",
+      "should_trigger": true,
+      "query": "Audit the canonical .md files loaded in this Notebook, roll up our Open Next Steps, and start tracking session fuel.",
+      "notes": "Implicit trigger for Active Notebook Turn-1 initialization."
+    },
+    {
+      "id": "TR-05",
+      "split": "train",
+      "category": "near_miss_pdf_summary",
+      "should_trigger": false,
+      "query": "Summarize this attached PDF into five key takeaways.",
+      "notes": "Near miss: plain document summary with no Gemini Notebook distillation or session tracking."
+    },
+    {
+      "id": "TR-06",
+      "split": "train",
+      "category": "near_miss_google_drive",
+      "should_trigger": false,
+      "query": "Help me organize my Google Drive folders and suggest a naming convention for client PDFs.",
+      "notes": "Near miss: file organization task outside Gemini Notebooks."
+    },
+    {
+      "id": "TR-07",
+      "split": "train",
+      "category": "near_miss_repo_docs",
+      "should_trigger": false,
+      "query": "Draft a Markdown README.md and CHANGELOG.md for my open-source Python library.",
+      "notes": "Near miss: shares Markdown vocabulary but is a repository documentation task."
+    },
+    {
+      "id": "TR-08",
+      "split": "train",
+      "category": "near_miss_meeting_notes",
+      "should_trigger": false,
+      "query": "Clean up these rough meeting notes and format them as an email recap for my team.",
+      "notes": "Near miss: note cleanup targeting email rather than canonical Notebook .md files."
+    },
+    {
+      "id": "TR-09",
+      "split": "validation",
+      "category": "explicit_slash_target",
+      "should_trigger": true,
+      "query": "/notebook-distill distill -> MarketResearch",
+      "notes": "Validation positive: slash invocation targeting a named Notebook."
+    },
+    {
+      "id": "TR-10",
+      "split": "validation",
+      "category": "natural_language_retire_thread",
+      "should_trigger": true,
+      "query": "We're wrapping up this Notebook session—preview a canonical .md update with Potentially Left Behind before writing anything.",
+      "notes": "Validation positive: end-of-session Phase A preview gate request."
+    },
+    {
+      "id": "TR-11",
+      "split": "validation",
+      "category": "natural_language_standalone_bare",
+      "should_trigger": true,
+      "query": "Save the locked decisions and rejected options from this standalone chat into one of my Gemini Notebooks as a canonical Markdown file.",
+      "notes": "Validation positive: standalone distillation without naming the target notebook."
+    },
+    {
+      "id": "TR-12",
+      "split": "validation",
+      "category": "near_miss_product_question",
+      "should_trigger": false,
+      "query": "What is the maximum number of sources you can upload to a Gemini Notebook?",
+      "notes": "Validation near miss: factual product question about Gemini Notebooks."
+    },
+    {
+      "id": "TR-13",
+      "split": "validation",
+      "category": "near_miss_markdown_table",
+      "should_trigger": false,
+      "query": "Convert this CSV into a Markdown table and highlight the top three rows.",
+      "notes": "Validation near miss: generic Markdown formatting task."
+    },
+    {
+      "id": "TR-14",
+      "split": "validation",
+      "category": "near_miss_todo_extraction",
+      "should_trigger": false,
+      "query": "Extract a checklist of action items from this project brief so I can paste it into Jira.",
+      "notes": "Validation near miss: action-item extraction unrelated to Gemini Notebook canonical files."
+    }
+  ]
+}

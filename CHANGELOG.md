@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to public skills in `greensideup/gemini-skills` are documented in this file.
+
+This repository follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Release tags are scoped per skill using the format `<skill-name>-v<MAJOR>.<MINOR>.<PATCH>` (for example, `notebook-distill-v2.1.0`).
+
+---
+
+## [Unreleased]
+
+### Added
+- Adoption-focused `README.md` with copy-paste usage examples for every `notebook-distill` mode, fuel-footer previews, Gemini Apps `More → Replace skill` update flow, macOS Safari auto-unzip note, `/` and `@` invocation guidance, plain-Markdown trust note, and repository tree.
+- Lightweight evaluation suite under `skills/notebook-distill/evals/` (`trigger_queries.json`, `output_cases.json`, and `BASELINE.md`) excluded automatically from release `.zip` archives.
+- Planned GitHub Actions workflow (`.github/workflows/release-zips.yml`) for automated `skills-ref validate` checks, Gemini Apps packaging hygiene verification, and per-skill release `.zip` builds.
+
+---
+
+## [notebook-distill-v2.1.0] - 2026-12-17
+
+First public release of `notebook-distill` packaged under the open [Agent Skills Specification](https://agentskills.io/specification) (`skills/notebook-distill/SKILL.md`, MIT license).
+
+### Added
+- **Dual-Mode Context Routing:** Clean separation between Active Notebook Session Mode (Turn-1 audit + working turns + end-of-session `distill`) and Standalone Chat Mode (skips Step 1 completely and jumps straight to target resolution and Phase A).
+- **Turn-1 Source Audit & Scaled Open Next Steps Rollup:** Audits all loaded canonical `.md` files and notes raw `Chats from Gemini` attachments; lists all open items when a notebook has 5 or fewer canonical `.md` files and 8 or fewer items, and caps display at 6–8 prioritized items with an exact total count above that threshold.
+- **25-Point Context Fuel Gauge:** Initializes at `[Notebook-Distill | Fuel: 25/25]` on Turn 1, deducts `-1` for standard turns and `-3` for heavy turns, and escalates warning footers at `6–10` (`Distill soon`) and `0–5` (`RETIRE CHAT`).
+- **Two-Phase Distillation with Hard Write Gate:**
+  - **Phase A (Zero Writes):** Inspects existing target Notebook sources, chooses update-in-place / create-new / split / `00_INDEX` creation, drafts complete canonical `.md` block(s), appends a `Potentially Left Behind` audit section, and pauses for explicit user approval.
+  - **Phase B (Commit & Hard Stop):** Refreshes `YYYY_MM_DD_HHMM` timestamps across titles, `**Updated:**` lines, and newly created `**Related Files:**` cross-links; writes approved `.md` files; outputs a compact completion block; prompts to unlink *only the current working chat* when inside an active Notebook (skipping the unlink question for standalone chats); and executes a hard stop with no unsolicited follow-ups.
+- **Fail-Loud Guardrails:** Halts immediately on missing Gemini Notebook connectors (`@Gemini Notebook <NotebookName>` prompt) and on Phase B session tool ceilings or write failures (reporting exact `X of N written` counts and providing a single copy-paste fresh-chat handoff).
+- **Retrieval-Optimized Canonical Markdown Schema:** Standardizes `<Topic Title> [Canonical vX.Y | YYYY_MM_DD_HHMM]` titles, a 5-line plain-bold metadata header (no YAML frontmatter inside distilled `.md` files), subject-bearing headings (`H1`–`H3`), chunk-safe atomic bullets without dangling pronouns, a strict 5-tag epistemic vocabulary (`[Locked]`, `[Verified]`, `[Experience]`, `[Hypothesis]`, `[Rejected]`), stable notebook-scoped next-step IDs, and a ban on wide tables.

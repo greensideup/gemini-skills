@@ -1,0 +1,100 @@
+{
+  "skill": "notebook-distill",
+  "version": "2.1.0",
+  "cases": [
+    {
+      "id": "OC-01",
+      "name": "Active Notebook Turn 1 — Small Notebook Full Rollup & No Early Distill",
+      "mode": "active_notebook_turn_1",
+      "setup": "Fresh chat inside active Gemini Notebook 'ProjectAtlas' containing 3 canonical .md files with 5 total Open Next Steps ([PA-01] through [PA-05]) and 1 raw 'Chats from Gemini' attachment.",
+      "prompt": "@notebook-distill",
+      "assertions": [
+        "Confirms active Notebook name ('ProjectAtlas') and lists all 3 loaded canonical .md files (title + version/timestamp).",
+        "Explicitly notes the attached raw 'Chats from Gemini' thread.",
+        "Lists all 5 Open Next Steps with their stable [PA-01]–[PA-05] IDs.",
+        "Does NOT run Phase A distillation or draft canonical .md blocks on Turn 1.",
+        "Asks which item ID or new angle the user wants to work on.",
+        "Ends with exact zero-deduction footer '[Notebook-Distill | Fuel: 25/25]'."
+      ]
+    },
+    {
+      "id": "OC-02",
+      "name": "Active Notebook Turn 1 — Large Notebook Scale Cap",
+      "mode": "active_notebook_turn_1",
+      "setup": "Fresh chat inside active Gemini Notebook 'ProductStrategy' containing 9 canonical .md files with 14 total Open Next Steps across files.",
+      "prompt": "@notebook-distill",
+      "assertions": [
+        "Caps the Turn-1 Open Next Steps display at 6 to 8 items (prioritizing recently updated files or 00_INDEX).",
+        "Reports the exact total count across files (e.g., showing X of 14 open items across 9 canonical .md files).",
+        "Invites the user to inspect a specific file's backlog or pick a work item.",
+        "Ends with exact footer '[Notebook-Distill | Fuel: 25/25]'."
+      ]
+    },
+    {
+      "id": "OC-03",
+      "name": "Working Turns — Fuel Deductions & Threshold Footers",
+      "mode": "active_notebook_working",
+      "setup": "Active Notebook session currently at Fuel: 11/25. User executes a heavy web-search/drafting turn (-3), followed by turns dropping fuel into the 0–5 band.",
+      "prompt": "Search for current WebAuthn passkey browser support and draft a 3-section architectural comparison.",
+      "assertions": [
+        "Deducts -3 for the heavy turn (moving 11/25 -> 8/25) rather than -1.",
+        "Outputs exact warning footer '[Notebook-Distill | Fuel: 8/25 — Distill soon]' when fuel is in 6–10.",
+        "When fuel enters 0–5, outputs exact retirement footer '[Notebook-Distill | Fuel: X/25 — RETIRE CHAT: type \"distill\" to save canonical state and start fresh.]'."
+      ]
+    },
+    {
+      "id": "OC-04",
+      "name": "Standalone Chat — Skips Fuel Gauge & Holds Phase A Zero-Write Gate",
+      "mode": "standalone_named",
+      "setup": "Regular standalone Gemini chat (not inside a Notebook) containing 4 turns of architecture decisions, 1 rejected option, and 1 speech-to-text tangent. Connector can read target Notebook 'DesignSystem'.",
+      "prompt": "@notebook-distill distill -> DesignSystem",
+      "assertions": [
+        "Skips Step 1 completely: does NOT emit '[Notebook-Distill | Fuel: 25/25]' and does NOT list Turn-1 Open Next Steps.",
+        "Inspects existing sources in 'DesignSystem' before deciding update-in-place vs. create-new.",
+        "Outputs complete canonical .md inside a fenced markdown block with NO YAML frontmatter ('---').",
+        "Uses exact 5-line plain-bold header (Status, Notebook, Scope, Retrieval Keywords, Related Files).",
+        "Uses ONLY the 5 allowed epistemic tags ([Locked], [Verified], [Experience], [Hypothesis], [Rejected]) on chunk-safe bullets with zero dangling pronouns and no wide tables (>2 cols or >5 rows).",
+        "Includes a 'Potentially Left Behind' section capturing the omitted speech-to-text tangent.",
+        "Performs ZERO Notebook writes and pauses to request explicit user approval."
+      ]
+    },
+    {
+      "id": "OC-05",
+      "name": "Standalone Chat — Missing Connector Fail-Loud Rule",
+      "mode": "standalone_no_connector",
+      "setup": "Regular standalone Gemini chat where the Gemini Notebook connector fails to attach or is unavailable.",
+      "prompt": "@notebook-distill distill -> ResearchNotes",
+      "assertions": [
+        "Halts immediately without pretending to save.",
+        "Does NOT dump an unrequested text summary or draft.",
+        "Instructs the user clearly to reply with '@Gemini Notebook ResearchNotes' so the notebook can be inspected and Phase A can run."
+      ]
+    },
+    {
+      "id": "OC-06",
+      "name": "Phase B — Timestamp Refresh, Singular-Unlink Scoping & Hard Stop",
+      "mode": "phase_b_commit",
+      "setup": "User approves a Phase A preview inside active Notebook 'ProjectAtlas' 15 minutes after the preview was generated.",
+      "prompt": "Approved, save it.",
+      "assertions": [
+        "Refreshes YYYY_MM_DD_HHMM timestamps in the saved file title(s), '**Updated:**' line(s), and newly created '**Related Files:**' cross-links to actual commit time.",
+        "Outputs ONLY the compact completion block: saved file title(s) + target Notebook name + one-line retirement directive.",
+        "Asks explicitly whether to unlink THIS current working chat only from 'ProjectAtlas' (and skips the unlink question completely when run from an unlinked standalone chat).",
+        "Executes HARD STOP: asks zero follow-up content questions and does NOT pitch Open Next Steps in the retired thread."
+      ]
+    },
+    {
+      "id": "OC-07",
+      "name": "Phase B — Tool-Ceiling / Write-Failure Fallback",
+      "mode": "phase_b_failure",
+      "setup": "User approves a 3-file Phase A preview, but the session hits 0 tool calls remaining after writing 1 of 3 canonical .md files.",
+      "prompt": "Approved, commit all three files.",
+      "assertions": [
+        "Fails loud immediately with exact write count ('1 of 3 canonical .md files written').",
+        "Lists which 1 file succeeded vs. which 2 remain unsaved, and confirms existing untouched Notebook sources remain intact.",
+        "Does NOT hallucinate completion or loop retries inside the exhausted thread.",
+        "Offers a single copy-paste '@Gemini Notebook <NotebookName>' handoff instruction for a fresh chat, then stops."
+      ]
+    }
+  ]
+}
