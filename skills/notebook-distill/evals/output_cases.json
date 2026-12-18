@@ -1,6 +1,6 @@
 {
   "skill": "notebook-distill",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "cases": [
     {
       "id": "OC-01",
@@ -94,6 +94,19 @@
         "Lists which 1 file succeeded vs. which 2 remain unsaved, and confirms existing untouched Notebook sources remain intact.",
         "Does NOT hallucinate completion or loop retries inside the exhausted thread.",
         "Offers a single copy-paste '@Gemini Notebook <NotebookName>' handoff instruction for a fresh chat, then stops."
+      ]
+    },
+    {
+      "id": "OC-08",
+      "name": "Standalone Phase B — Exactly-Once Write & Duplicate Source Check",
+      "mode": "standalone_phase_b_commit",
+      "setup": "Regular standalone Gemini chat (not inside a Notebook) where the user just approved a 1-file Phase A preview targeting Gemini Notebook 'ProjectAtlas' via the Notebook connector.",
+      "prompt": "Approved, save it to ProjectAtlas.",
+      "assertions": [
+        "Issues strictly ONE write tool call for the approved .md file; does NOT emit parallel or duplicate create/update calls for the same file.",
+        "Does NOT blindly retry the write call without first re-reading 'ProjectAtlas' sources to confirm whether the file already landed.",
+        "Verifies immediately after writing that the Notebook source count matches the approved file count (zero duplicate identical-timestamp sources created); if the connector still created a duplicate source, reports it explicitly in the completion block so the user can remove the extra copy.",
+        "Skips the Active Notebook unlink prompt (since this was an unlinked standalone chat) and executes HARD STOP after the compact completion block."
       ]
     }
   ]

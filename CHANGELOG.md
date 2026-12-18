@@ -15,6 +15,14 @@ This repository follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ---
 
+## [notebook-distill-v2.1.1] - 2026-12-18
+
+Patch release hardening Phase B commits in `skills/notebook-distill/SKILL.md` against duplicate Notebook source writes observed during standalone smoke testing of `v2.1.0`.
+
+### Fixed
+- **Phase B Exactly-Once Write Guardrail:** Strengthened Step 2 → Phase B (item 2) and Gotchas to enforce strictly one write tool call per approved `.md` file—forbidding parallel or duplicate create/update calls for the same file and prohibiting blind retries without first re-reading the target Notebook's source list to confirm whether the file already landed.
+- **Post-Write Source Count & Duplicate Check:** Added an immediate post-write verification step comparing the Notebook source count against the approved file count and explicitly reporting any connector-created duplicate source (identical title/timestamp) in the completion block so the user can remove the extra copy.
+
 ## [notebook-distill-v2.1.0] - 2026-12-17
 
 First public release of `notebook-distill` packaged under the open [Agent Skills Specification](https://agentskills.io/specification) (`skills/notebook-distill/SKILL.md`, MIT license).

@@ -12,7 +12,7 @@ Verified, drop-in custom skills for **Google Gemini Apps**, structured under the
 
 | Skill | Version | Target Runtime | Purpose |
 |---|---|---|---|
-| [`notebook-distill`](./skills/notebook-distill/SKILL.md) | `v2.1.0` | Gemini Apps (Web) + Gemini Notebooks | Manages active Gemini Notebook sessions (Turn-1 Open Next Steps rollup + 25-point context fuel gauge) and distills active or standalone chats into retrieval-optimized, versioned canonical `.md` files. |
+| [`notebook-distill`](./skills/notebook-distill/SKILL.md) | `v2.1.1` | Gemini Apps (Web) + Gemini Notebooks | Manages active Gemini Notebook sessions (Turn-1 Open Next Steps rollup + 25-point context fuel gauge) and distills active or standalone chats into retrieval-optimized, versioned canonical `.md` files. |
 
 ---
 
@@ -111,9 +111,9 @@ greensideup/gemini-skills/
 ├── .github/workflows/release-zips.yml   # skills-ref validation + Gemini-clean release ZIPs
 ├── skills/
 │   └── notebook-distill/
-│       ├── SKILL.md                     # Public v2.1.0 skill (plain Markdown)
+│       ├── SKILL.md                     # Public v2.1.1 skill (plain Markdown)
 │       └── evals/                       # Excluded from release ZIPs
-│           ├── BASELINE.md              # Evaluation protocol & v2.1.0 scorecard
+│           ├── BASELINE.md              # Evaluation protocol & v2.1.1 scorecard
 │           ├── output_cases.json        # Behavioral regression assertions
 │           └── trigger_queries.json     # Train/validation trigger & near-miss prompts
 ├── CHANGELOG.md                         # SemVer release history

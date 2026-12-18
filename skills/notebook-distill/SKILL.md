@@ -4,11 +4,11 @@ description: "Manage Gemini Notebook sessions and distill either active Notebook
 license: MIT
 compatibility: "Designed for Google Gemini Apps (web) with Gemini Notebooks."
 metadata:
-  version: "2.1.0"
+  version: "2.1.1"
   author: "Larry Sorrell"
 ---
 
-# Notebook Distill (v2.1.0)
+# Notebook Distill (v2.1.1)
 
 ## When to Use & Context Routing
 Determine which mode you are in before doing anything else:
@@ -65,7 +65,10 @@ Determine which mode you are in before doing anything else:
 ### Phase B: Commit, Tool-Ceiling Fallback, Singular Unlink & Hard Stop
 Run ONLY after explicit user approval:
 1. Refresh the timestamp (`YYYY_MM_DD_HHMM`) in the file title(s), `**Updated:**` metadata line(s), and any newly created cross-links in `**Related Files:**` to the current commit time.
-2. Write the approved canonical `.md` file(s) to the target Notebook (updating in place or creating new as approved).
+2. **Write Approved Files (Exactly-Once Write & Duplicate Check):** Write the approved canonical `.md` file(s) to the target Notebook (updating in place or creating new as approved):
+   * Issue strictly ONE write tool call per approved `.md` file; never emit parallel or duplicate create/update calls for the same file.
+   * Never blindly retry a write call without first re-reading the target Notebook's source list to confirm whether the file already landed.
+   * Immediately after writing, verify the Notebook source count matches the approved file count; if the Notebook connector still created a duplicate source (identical title/timestamp), report the duplicate explicitly in the completion block so the user can remove the extra copy.
 3. **Session Tool-Ceiling / Write-Failure Fallback:** If Phase B is blocked because the current thread exhausted its tool budget (e.g., `0 tool calls remaining`) or any write call fails:
    * **Fail loud immediately:** Report the exact write count (e.g., `0 of 4 canonical .md files written`), list which files succeeded vs. remain unsaved, and confirm existing Notebook sources are untouched.
    * Do NOT hallucinate completion and do NOT loop retries inside an exhausted thread.
@@ -134,6 +137,7 @@ Run ONLY after explicit user approval:
 * **Fail loud on missing connector:** If the Notebook connector does not attach, halt immediately and ask for `@Gemini Notebook <NotebookName>`—never fabricate a write or dump an unrequested summary.
 * **Zero writes in Phase A:** Always preview the full `.md` block(s) plus `Potentially Left Behind` and wait for explicit approval.
 * **Always refresh the commit timestamp** at Phase B so the saved title(s), `**Updated:**` fields, and newly created `**Related Files:**` cross-links reflect actual write time, not preview time.
+* **Exactly-once Phase B writes:** Issue strictly one write call per approved .md file, never blindly retry without checking existing Notebook sources first, and flag any connector-created duplicate aloud in the completion block.
 * **Fail loud on Phase B tool ceilings:** If a long thread hits `0 tool calls remaining` or a write failure during Phase B, report exact write counts (`X of N written`), never hallucinate a save, and offer a single copy-paste `@Gemini Notebook <NotebookName>` handoff for a fresh chat.
 * **Singular-unlink guardrail:** Only ever offer to unlink the *current* working chat when inside an active Notebook; never touch other chats, never prompt to unlink an unlinked standalone chat, and never delete chats from Gemini history.
 * **Never distill a different chat thread by title from cross-chat memory:** Only distill content explicitly present in the active conversation.

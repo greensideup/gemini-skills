@@ -4,18 +4,19 @@ Lightweight verification protocol and scorecard for [`skills/notebook-distill/SK
 
 ---
 
-## Evolution & Hardened Guardrails (`v1.0` → `v2.1.0`)
+## Evolution & Hardened Guardrails (`v1.0` → `v2.1.1`)
 
-Key failure modes observed during live Gemini Notebook usage and the guardrails locked in by `v2.1.0`:
+Key failure modes observed during live Gemini Notebook usage and the guardrails locked in through `v2.1.1`:
 
-| Observed Failure Mode | Guardrail Added in `v2.1.0` | Tested By |
+| Observed Failure Mode | Guardrail Added | Tested By |
 |---|---|---|
-| Standalone chats initialized a `25/25` fuel gauge instead of jumping to distillation | Strict Step-1 skip in Standalone Chat Mode | `OC-04` |
-| Active Notebook Turn-1 invocations occasionally tried to distill immediately | Explicit Turn-1 initialization lock (audit + rollup only; zero distillation) | `OC-01` |
-| Large notebooks dumped overly long backlogs on Turn 1 | Scale cap at 6–8 prioritized items + exact total count when >5 files or >8 open items | `OC-02` |
-| Missing Notebook connector caused silent fallback to an unrequested text summary | Fail-loud connector halt directing `@Gemini Notebook <NotebookName>` | `OC-05` |
-| Long sessions hitting tool limits during Phase B risked partial/hallucinated saves | Fail-loud write count (`X of N written`) + single copy-paste fresh-chat handoff | `OC-07` |
-| Post-distill replies pitched follow-up questions, keeping stale threads alive | Compact completion block, singular-unlink scoping, and mandatory Phase B hard stop | `OC-06` |
+| Standalone chats initialized a `25/25` fuel gauge instead of jumping to distillation | Strict Step-1 skip in Standalone Chat Mode (`v2.1.0`) | `OC-04` |
+| Active Notebook Turn-1 invocations occasionally tried to distill immediately | Explicit Turn-1 initialization lock (audit + rollup only; zero distillation) (`v2.1.0`) | `OC-01` |
+| Large notebooks dumped overly long backlogs on Turn 1 | Scale cap at 6–8 prioritized items + exact total count when >5 files or >8 open items (`v2.1.0`) | `OC-02` |
+| Missing Notebook connector caused silent fallback to an unrequested text summary | Fail-loud connector halt directing `@Gemini Notebook <NotebookName>` (`v2.1.0`) | `OC-05` |
+| Long sessions hitting tool limits during Phase B risked partial/hallucinated saves | Fail-loud write count (`X of N written`) + single copy-paste fresh-chat handoff (`v2.1.0`) | `OC-07` |
+| Post-distill replies pitched follow-up questions, keeping stale threads alive | Compact completion block, singular-unlink scoping, and mandatory Phase B hard stop (`v2.1.0`) | `OC-06` |
+| Standalone Phase B commit created 2 identical-timestamp copies of the same `.md` file | Exactly-once write rule (strictly 1 write call per file, check source list before retrying) + post-write source count / duplicate check (`v2.1.1`) | `OC-08` |
 
 ---
 
@@ -27,16 +28,25 @@ Key failure modes observed during live Gemini Notebook usage and the guardrails 
 - **Split discipline:** Tune frontmatter `description` wording using only `train` failures; hold `validation` out to check generalization.
 
 ### 2. Behavioral Output Evaluation (`output_cases.json`)
-- Run `OC-01` through `OC-07` in live Gemini Apps web sessions and grade each assertion strictly as **PASS** or **FAIL** with transcript evidence.
+- Run `OC-01` through `OC-08` in live Gemini Apps web sessions and grade each assertion strictly as **PASS** or **FAIL** with transcript evidence.
 - Re-run all affected cases before tagging any new release.
 
 ---
 
-## Baseline Run Metadata (`v2.1.0`)
+## Live Smoke-Test & Release Verification Log
 
-- **Skill Version:** `notebook-distill` `v2.1.0`
+| Version | Test Environment | Active Notebook Mode (Test 2) | Standalone Chat Mode (Test 1) | Outcome & Follow-Up |
+|---|---|---|---|---|
+| `v2.1.0` | Clean secondary Gemini Apps (Web) profile | **PASS** — Verified Turn-1 source audit, Open Next Steps rollup, `[Notebook-Distill \| Fuel: 25/25]`, `-1` plain-text fuel deduction (`24/25`), and Phase A preview gate (zero writes, valid canonical schema, `Potentially Left Behind`). | **FAIL on Phase B** — **PASS** on skipping Step 1 fuel gauge, Notebook connector target resolution, and Phase A zero-write gate; **FAIL** on Phase B commit (created 2 identical-timestamp copies of the same `.md` file). | Motivated `v2.1.1` Phase B exactly-once write guardrail and post-write duplicate check (`OC-08`). |
+| `v2.1.1` | Clean secondary Gemini Apps (Web) profile | _Pending re-test_ | _Pending re-test (verify `OC-08`: strictly 1 write per approved `.md` file, 0 duplicate identical-timestamp sources)_ | Pending post-release verification of `notebook-distill-v2.1.1.zip`. |
+
+---
+
+## Baseline Run Metadata (`v2.1.1`)
+
+- **Skill Version:** `notebook-distill` `v2.1.1`
 - **Test Surface:** Google Gemini Apps (Web) + Gemini Notebooks
-- **Formal Re-Run Date:** _Pending first tagged `notebook-distill-v2.1.0` release verification_
+- **Formal Re-Run Date:** _Pending `notebook-distill-v2.1.1` release verification_
 
 ---
 
@@ -72,6 +82,7 @@ Key failure modes observed during live Gemini Notebook usage and the guardrails 
 | `OC-05` | Standalone Missing Connector — Fail Loud | _/3 | Pending | |
 | `OC-06` | Phase B — Refresh, Unlink & Hard Stop | _/4 | Pending | |
 | `OC-07` | Phase B — Tool-Ceiling Fallback | _/4 | Pending | |
+| `OC-08` | Standalone Phase B — Exactly-Once Write & Duplicate Check | _/4 | Pending | Regression case added after `v2.1.0` standalone smoke test created 2 identical-timestamp copies. |
 
 ---
 
