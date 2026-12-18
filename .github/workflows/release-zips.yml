@@ -1,0 +1,378 @@
+name: Validate and Release Skill ZIPs
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "skills/**"
+      - ".github/workflows/release-zips.yml"
+    tags:
+      - "*-v*"
+  pull_request:
+    branches:
+      - main
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate:
+    name: Validate Skills (skills-ref)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install skills-ref
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "git+https://github.com/agentskills/agentskills.git#subdirectory=skills-ref"
+
+      - name: Validate every skill directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          skill_dirs=(skills/*/)
+          if [ ${#skill_dirs[@]} -eq 0 ]; then
+            echo "::error::No skill directories found under skills/*/"
+            exit 1
+          fi
+          for dir in "${skill_dirs[@]}"; do
+            skill_dir="${dir%/}"
+            echo "::group::Validating ${skill_dir}"
+            skills-ref validate "${skill_dir}"
+            echo "::endgroup::"
+          done
+
+  package-and-release:
+    name: Package Gemini-Clean ZIPs & Release
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      DIST_DIR: ${{ runner.temp }}/dist
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}
+
+      - name: Resolve release tag and target skills
+        id: resolve
+        shell: bash
+        run: |
+          set -euo pipefail
+          is_release="false"
+          release_tag=""
+          target_skill=""
+          tag_version=""
+
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            is_release="true"
+            release_tag="${GITHUB_REF_NAME}"
+          elif [ "${GITHUB_EVENT_NAME}" = "release" ] && [ "${{ github.event.action }}" = "published" ]; then
+            is_release="true"
+            release_tag="${{ github.event.release.tag_name }}"
+          fi
+
+          if [ "${is_release}" = "true" ]; then
+            if [[ ! "${release_tag}" =~ ^([a-z0-9]+(-[a-z0-9]+)*)-v([0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?)$ ]]; then
+              echo "::error::Release tag '${release_tag}' must match '<skill-name>-v<MAJOR>.<MINOR>.<PATCH>' (e.g., notebook-distill-v2.1.0)."
+              exit 1
+            fi
+            target_skill="${BASH_REMATCH[1]}"
+            tag_version="${BASH_REMATCH[3]}"
+            if [ ! -f "skills/${target_skill}/SKILL.md" ]; then
+              echo "::error::Tag '${release_tag}' refers to missing skill 'skills/${target_skill}/SKILL.md'."
+              exit 1
+            fi
+          fi
+
+          {
+            echo "is_release=${is_release}"
+            echo "release_tag=${release_tag}"
+            echo "target_skill=${target_skill}"
+            echo "tag_version=${tag_version}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Build Gemini-clean ZIP archive(s)
+        shell: bash
+        env:
+          IS_RELEASE: ${{ steps.resolve.outputs.is_release }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.release_tag }}
+          TARGET_SKILL: ${{ steps.resolve.outputs.target_skill }}
+          TAG_VERSION: ${{ steps.resolve.outputs.tag_version }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          rm -rf "${DIST_DIR}"
+          mkdir -p "${DIST_DIR}"
+
+          read_skill_version() {
+            python3 - "$1" <<'PY'
+          import re
+          import sys
+
+          with open(sys.argv[1], "r", encoding="utf-8") as fh:
+              text = fh.read()
+
+          match = re.match(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", text, re.DOTALL)
+          if not match:
+              sys.exit(0)
+
+          frontmatter = match.group(1)
+          in_metadata = False
+          for line in frontmatter.splitlines():
+              if re.match(r"^metadata:\s*$", line):
+                  in_metadata = True
+                  continue
+              if in_metadata:
+                  if line and not line[0].isspace():
+                      in_metadata = False
+                  else:
+                      m = re.match(r"^\s+version:\s*[\"']?([^\"'\s#]+)[\"']?", line)
+                      if m:
+                          print(m.group(1))
+                          sys.exit(0)
+          PY
+          }
+
+          package_skill() {
+            local skill_name="$1"
+            local zip_name="$2"
+            local skill_dir="skills/${skill_name}"
+            local out_zip="${DIST_DIR}/${zip_name}"
+
+            echo "Packaging ${skill_dir} -> ${out_zip}"
+            (
+              cd "${skill_dir}"
+              zip -r -X -D "${out_zip}" . \
+                -x "evals" "evals/" "evals/*" "*/evals" "*/evals/" "*/evals/*" \
+                -x ".DS_Store" "*/.DS_Store" \
+                -x "__MACOSX" "__MACOSX/" "__MACOSX/*" "*/__MACOSX" "*/__MACOSX/" "*/__MACOSX/*" \
+                -x "__pycache__" "__pycache__/" "__pycache__/*" "*/__pycache__" "*/__pycache__/" "*/__pycache__/*" \
+                -x "*.pyc" \
+                -x "Makefile" "*/Makefile" \
+                -x "*.zip" "*.ZIP" \
+                -x ".git" ".git/" ".git/*" ".git*" "*/.git" "*/.git/" "*/.git/*" "*/.git*"
+            )
+          }
+
+          if [ "${IS_RELEASE}" = "true" ]; then
+            skill_version="$(read_skill_version "skills/${TARGET_SKILL}/SKILL.md")"
+            if [ -n "${skill_version}" ] && [ "${skill_version}" != "${TAG_VERSION}" ]; then
+              echo "::error::Version mismatch: tag is '${RELEASE_TAG}' (v${TAG_VERSION}) but skills/${TARGET_SKILL}/SKILL.md metadata.version is '${skill_version}'."
+              exit 1
+            fi
+            package_skill "${TARGET_SKILL}" "${RELEASE_TAG}.zip"
+          else
+            skill_dirs=(skills/*/)
+            if [ ${#skill_dirs[@]} -eq 0 ]; then
+              echo "::error::No skill directories found under skills/*/"
+              exit 1
+            fi
+            for dir in "${skill_dirs[@]}"; do
+              skill_name="$(basename "${dir%/}")"
+              skill_version="$(read_skill_version "skills/${skill_name}/SKILL.md")"
+              if [ -n "${skill_version}" ]; then
+                zip_name="${skill_name}-v${skill_version}.zip"
+              else
+                zip_name="${skill_name}.zip"
+              fi
+              package_skill "${skill_name}" "${zip_name}"
+            done
+          fi
+
+      - name: Verify Gemini Apps packaging hygiene and limits
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          zips=("${DIST_DIR}"/*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then
+            echo "::error::No ZIP archives produced in ${DIST_DIR}"
+            exit 1
+          fi
+
+          for zip_path in "${zips[@]}"; do
+            echo "::group::Inspecting $(basename "${zip_path}")"
+            unzip -t "${zip_path}"
+            unzip -l "${zip_path}"
+            python3 - "${zip_path}" <<'PY'
+          import os
+          import posixpath
+          import subprocess
+          import sys
+          import zipfile
+
+          MAX_FILES = 100
+          MAX_BYTES = 100 * 1024 * 1024  # 100 MB (Gemini Apps limit)
+          ALLOWED_EXTENSIONS = {".md", ".txt", ".py", ".csv", ".pdf"}
+          BLOCKED_SEGMENTS = {"evals", ".DS_Store", "__MACOSX", "__pycache__", "Makefile"}
+
+          zip_path = sys.argv[1]
+          errors = []
+
+          zip_size = os.path.getsize(zip_path)
+          if zip_size == 0:
+              errors.append("ZIP archive is empty (0 bytes).")
+          if zip_size > MAX_BYTES:
+              errors.append(
+                  f"ZIP archive size {zip_size:,} bytes exceeds Gemini Apps 100 MB limit ({MAX_BYTES:,} bytes)."
+              )
+
+          unzip_listing = subprocess.check_output(["unzip", "-l", zip_path], text=True)
+
+          with zipfile.ZipFile(zip_path, "r") as zf:
+              infos = zf.infolist()
+              names = [info.filename for info in infos]
+
+              if "SKILL.md" not in names:
+                  errors.append("SKILL.md is missing from archive root.")
+
+              file_infos = [info for info in infos if not info.is_dir()]
+              if len(file_infos) == 0:
+                  errors.append("ZIP archive contains zero files.")
+              if len(file_infos) > MAX_FILES:
+                  errors.append(
+                      f"ZIP contains {len(file_infos)} files, exceeding Gemini Apps limit of {MAX_FILES} files."
+                  )
+
+              uncompressed_total = sum(info.file_size for info in file_infos)
+              if uncompressed_total > MAX_BYTES:
+                  errors.append(
+                      f"Total uncompressed size {uncompressed_total:,} bytes exceeds Gemini Apps 100 MB limit ({MAX_BYTES:,} bytes)."
+                  )
+
+              for info in infos:
+                  name = info.filename
+                  if name.startswith("/") or name.startswith("./") or ".." in name.split("/"):
+                      errors.append(f"Unsafe or non-normalized archive path: {name}")
+
+                  parts = [p for p in name.split("/") if p]
+                  for part in parts:
+                      if part in BLOCKED_SEGMENTS or part.startswith(".git"):
+                          errors.append(f"Blocked/excluded path found in archive: {name}")
+                          break
+
+                  lower_name = name.lower()
+                  if lower_name.endswith(".pyc") or lower_name.endswith(".zip"):
+                      errors.append(f"Blocked file type found in archive: {name}")
+
+                  if not info.is_dir():
+                      _, ext = posixpath.splitext(lower_name)
+                      if ext not in ALLOWED_EXTENSIONS:
+                          ext_label = ext if ext else "(none)"
+                          errors.append(
+                              f"File '{name}' has extension '{ext_label}' outside Gemini Apps allowed types {sorted(ALLOWED_EXTENSIONS)}."
+                          )
+
+          unzip_entries = []
+          for line in unzip_listing.splitlines()[3:-2]:
+              cols = line.split(None, 3)
+              if len(cols) == 4:
+                  unzip_entries.append(cols[3])
+
+          if "SKILL.md" not in unzip_entries:
+              errors.append("SKILL.md is missing from unzip -l archive root listing.")
+
+          for entry_col in unzip_entries:
+              parts = [p for p in entry_col.split("/") if p]
+              if any(p in BLOCKED_SEGMENTS or p.startswith(".git") for p in parts) or entry_col.lower().endswith((".pyc", ".zip")):
+                  errors.append(f"Blocked/excluded entry detected in unzip -l: {entry_col}")
+
+          if errors:
+              for err in errors:
+                  print(f"::error::{err}", file=sys.stderr)
+              sys.exit(1)
+
+          print(
+              f"PASS: {os.path.basename(zip_path)} — "
+              f"{len(file_infos)} file(s), {zip_size:,} bytes compressed, "
+              f"{uncompressed_total:,} bytes uncompressed, SKILL.md at root."
+          )
+          PY
+            echo "::endgroup::"
+          done
+
+      - name: Upload built ZIP artifact(s)
+        uses: actions/upload-artifact@v4
+        with:
+          name: skill-release-zips
+          path: ${{ runner.temp }}/dist/*.zip
+          if-no-files-found: error
+
+      - name: Create or update GitHub Release
+        if: >-
+          (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
+          (github.event_name == 'release' && github.event.action == 'published')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.release_tag }}
+          TARGET_SKILL: ${{ steps.resolve.outputs.target_skill }}
+          TAG_VERSION: ${{ steps.resolve.outputs.tag_version }}
+        run: |
+          set -euo pipefail
+          zip_path="${DIST_DIR}/${RELEASE_TAG}.zip"
+          if [ ! -f "${zip_path}" ]; then
+            echo "::error::Expected release asset not found: ${zip_path}"
+            exit 1
+          fi
+
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "Updating existing GitHub Release '${RELEASE_TAG}' with ${RELEASE_TAG}.zip..."
+            gh release upload "${RELEASE_TAG}" "${zip_path}" --clobber
+          else
+            notes_file="${RUNNER_TEMP}/release-notes.md"
+            python3 - "${RELEASE_TAG}" "${notes_file}" <<'PY'
+          import re
+          import sys
+
+          tag, out_path = sys.argv[1], sys.argv[2]
+          try:
+              with open("CHANGELOG.md", "r", encoding="utf-8") as fh:
+                  content = fh.read()
+          except FileNotFoundError:
+              sys.exit(0)
+
+          pattern = re.compile(
+              r"^## \[" + re.escape(tag) + r"\][^\n]*\n(.*?)(?=^## \[|\Z)",
+              re.MULTILINE | re.DOTALL,
+          )
+          match = pattern.search(content)
+          if match:
+              body = match.group(1).strip()
+              if body:
+                  with open(out_path, "w", encoding="utf-8") as out:
+                      out.write(body + "\n")
+          PY
+
+            echo "Creating GitHub Release '${RELEASE_TAG}' with ${RELEASE_TAG}.zip..."
+            if [ -s "${notes_file}" ]; then
+              gh release create "${RELEASE_TAG}" "${zip_path}" \
+                --title "${TARGET_SKILL} v${TAG_VERSION}" \
+                --notes-file "${notes_file}"
+            else
+              gh release create "${RELEASE_TAG}" "${zip_path}" \
+                --title "${TARGET_SKILL} v${TAG_VERSION}" \
+                --generate-notes
+            fi
+          fi
