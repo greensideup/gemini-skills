@@ -1,0 +1,2229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Smoke Test Runbook</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-muted: #f1f5f9;
+      --surface-subtle: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --accent-soft: #eef2ff;
+      --accent-border: #c7d2fe;
+      --success: #059669;
+      --success-hover: #047857;
+      --success-soft: #ecfdf5;
+      --success-border: #a7f3d0;
+      --success-text: #065f46;
+      --danger: #e11d48;
+      --danger-hover: #be123c;
+      --danger-soft: #fff1f2;
+      --danger-border: #fecdd3;
+      --danger-text: #9f1239;
+      --warn-soft: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.16);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-full: 9999px;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::selection {
+      background-color: var(--accent-soft);
+      color: var(--accent-hover);
+    }
+
+    :where(button, input, summary, pre[tabindex]):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    .container {
+      max-width: 56rem;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 2.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    @media (min-width: 640px) {
+      .container {
+        padding: 2rem 1.5rem 3rem;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Header */
+    .header-card {
+      padding: 1.25rem;
+    }
+
+    @media (min-width: 640px) {
+      .header-card {
+        padding: 1.5rem;
+      }
+    }
+
+    .header-top {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    @media (min-width: 640px) {
+      .header-top {
+        flex-direction: row;
+        align-items: flex-start;
+        justify-content: space-between;
+      }
+    }
+
+    .header-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      min-width: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      align-self: flex-start;
+      padding: 0.2rem 0.65rem;
+      border-radius: var(--radius-full);
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .badge-dot {
+      width: 0.4rem;
+      height: 0.4rem;
+      border-radius: var(--radius-full);
+      background: var(--accent);
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: var(--text);
+    }
+
+    @media (min-width: 640px) {
+      .page-title {
+        font-size: 1.55rem;
+      }
+    }
+
+    .page-subtitle {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      min-height: 2.25rem;
+      padding: 0.5rem 0.9rem;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1.2;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-success:hover {
+      background: var(--success-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text-secondary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+
+    .btn-danger-outline {
+      background: var(--surface);
+      color: var(--text-secondary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-danger-outline:hover {
+      background: var(--danger-soft);
+      color: var(--danger-text);
+      border-color: var(--danger-border);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-danger:hover {
+      background: var(--danger-hover);
+    }
+
+    .btn-subtle {
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+    }
+
+    .btn-subtle:hover {
+      background: #e0e7ff;
+    }
+
+    .icon {
+      width: 1rem;
+      height: 1rem;
+      flex-shrink: 0;
+    }
+
+    .icon-sm {
+      width: 0.85rem;
+      height: 0.85rem;
+      flex-shrink: 0;
+    }
+
+    .inline-code {
+      font-family: var(--font-mono);
+      font-size: 0.82em;
+      background: var(--surface-muted);
+      color: #1e293b;
+      padding: 0.1rem 0.38rem;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      overflow-wrap: anywhere;
+    }
+
+    /* Progress */
+    .progress-wrap {
+      margin-top: 1.25rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--surface-muted);
+    }
+
+    .progress-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.55rem;
+      font-size: 0.875rem;
+    }
+
+    .progress-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .progress-text {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .stat-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.12rem 0.5rem;
+      border-radius: var(--radius-full);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
+    .stat-chip-open {
+      background: var(--surface-muted);
+      color: var(--text-secondary);
+    }
+
+    .stat-chip-fail {
+      background: var(--danger-soft);
+      color: var(--danger-text);
+      border: 1px solid var(--danger-border);
+    }
+
+    .progress-percent {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent-hover);
+      background: var(--accent-soft);
+      padding: 0.18rem 0.55rem;
+      border-radius: 6px;
+    }
+
+    .progress-percent.is-complete {
+      background: var(--success-soft);
+      color: var(--success-text);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 0.65rem;
+      background: var(--surface-muted);
+      border-radius: var(--radius-full);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: var(--radius-full);
+      transition: width 260ms ease, background-color 200ms ease;
+    }
+
+    .progress-fill.is-complete {
+      background: var(--success);
+    }
+
+    /* Completion Banner */
+    .completion-banner {
+      background: var(--success-soft);
+      border: 1px solid var(--success-border);
+      border-radius: var(--radius-lg);
+      padding: 1.1rem 1.25rem;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    @media (min-width: 640px) {
+      .completion-banner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .completion-banner[hidden] {
+      display: none;
+    }
+
+    .completion-body {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.85rem;
+    }
+
+    .completion-icon {
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: var(--radius-md);
+      background: #d1fae5;
+      color: var(--success-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .completion-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #064e3b;
+    }
+
+    .completion-desc {
+      margin: 0.2rem 0 0;
+      font-size: 0.85rem;
+      color: var(--success-text);
+    }
+
+    /* Collapsible Script Drawer (native <details>) */
+    .script-panel {
+      overflow: hidden;
+    }
+
+    .script-panel[hidden] {
+      display: none;
+    }
+
+    .script-summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.95rem 1.25rem;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 140ms ease;
+    }
+
+    .script-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .script-summary:hover {
+      background: var(--surface-subtle);
+    }
+
+    .script-summary-left {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      min-width: 0;
+    }
+
+    .script-icon-box {
+      width: 1.85rem;
+      height: 1.85rem;
+      border-radius: var(--radius-sm);
+      background: var(--surface-muted);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .script-title {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .script-subtitle {
+      display: none;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-left: 0.5rem;
+    }
+
+    @media (min-width: 640px) {
+      .script-subtitle {
+        display: inline;
+      }
+    }
+
+    .script-toggle-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .script-chevron {
+      width: 1rem;
+      height: 1rem;
+      transition: transform 180ms ease;
+    }
+
+    details[open] .script-chevron {
+      transform: rotate(180deg);
+    }
+
+    .script-content {
+      border-top: 1px solid var(--border);
+      background: var(--surface-subtle);
+      padding: 1rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .script-step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.85rem 1rem;
+    }
+
+    .script-step-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .script-step-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent-hover);
+    }
+
+    .btn-copy-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      min-height: 1.75rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: var(--surface-muted);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .btn-copy-step:hover {
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+    }
+
+    .btn-copy-step.is-copied {
+      background: var(--success-soft);
+      color: var(--success-text);
+      border-color: var(--success-border);
+    }
+
+    .script-code-block {
+      margin: 0;
+      padding: 0.65rem 0.75rem;
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.55;
+      color: #1e293b;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      overflow-x: auto;
+    }
+
+    /* Filter Bar */
+    .filter-card {
+      padding: 1rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    @media (min-width: 640px) {
+      .filter-row {
+        flex-direction: row;
+        align-items: center;
+      }
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 0.8rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      min-height: 2.35rem;
+      padding: 0.45rem 2.25rem 0.45rem 2.35rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.875rem;
+    }
+
+    .search-input::placeholder {
+      color: #94a3b8;
+    }
+
+    .search-clear-btn {
+      position: absolute;
+      right: 0.35rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 1.75rem;
+      height: 1.75rem;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .search-clear-btn:hover {
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+
+    .search-clear-btn[hidden] {
+      display: none;
+    }
+
+    .status-group {
+      display: inline-flex;
+      align-self: flex-start;
+      padding: 0.25rem;
+      border-radius: var(--radius-md);
+      background: var(--surface-muted);
+      gap: 0.15rem;
+      flex-shrink: 0;
+    }
+
+    .status-btn {
+      min-height: 1.9rem;
+      padding: 0.3rem 0.75rem;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .status-btn:hover {
+      color: var(--text);
+    }
+
+    .status-btn[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stage-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .stage-pill {
+      min-height: 1.9rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .stage-pill:hover {
+      background: var(--surface-subtle);
+      color: var(--text);
+    }
+
+    .stage-pill[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    /* Checklist Stages */
+    .checklist-main {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .stage-card {
+      overflow: hidden;
+    }
+
+    .stage-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.75rem 1.25rem;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stage-header-left {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      min-width: 0;
+    }
+
+    .stage-title {
+      margin: 0;
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: #1e293b;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stage-badge {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.12rem 0.55rem;
+      border-radius: var(--radius-full);
+      background: var(--surface-muted);
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .stage-badge.is-done {
+      background: #d1fae5;
+      color: var(--success-text);
+    }
+
+    .stage-toggle-btn {
+      min-height: 1.85rem;
+      padding: 0.25rem 0.65rem;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--accent);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .stage-toggle-btn:hover {
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+    }
+
+    .stage-items {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .checklist-row {
+      padding: 0.95rem 1.25rem;
+      border-top: 1px solid var(--surface-muted);
+      background: var(--surface);
+      cursor: pointer;
+      transition: background-color 140ms ease;
+    }
+
+    .checklist-row:first-child {
+      border-top: none;
+    }
+
+    .checklist-row:hover {
+      background: #fafbfc;
+    }
+
+    .checklist-row.is-checked {
+      background: #f8fafc;
+    }
+
+    .checklist-row.is-failed {
+      background: #fff8f9;
+    }
+
+    .item-layout {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.85rem;
+    }
+
+    .checkbox-btn {
+      margin-top: 0.1rem;
+      width: 1.5rem;
+      height: 1.5rem;
+      min-width: 1.5rem;
+      min-height: 1.5rem;
+      border-radius: 7px;
+      border: 2px solid var(--border-strong);
+      background: var(--surface);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .checklist-row:hover .checkbox-btn:not(.is-checked) {
+      border-color: var(--accent);
+    }
+
+    .checkbox-btn.is-checked {
+      background: var(--success);
+      border-color: var(--success);
+    }
+
+    .checkbox-btn.is-failed {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .checkbox-mark {
+      width: 0.95rem;
+      height: 0.95rem;
+      transform: scale(0);
+      transition: transform 140ms ease;
+    }
+
+    .checkbox-btn.is-checked .checkbox-mark {
+      transform: scale(1);
+    }
+
+    .item-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .item-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+
+    .item-heading {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+
+    .item-id-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.35rem;
+      height: 1.35rem;
+      padding: 0 0.35rem;
+      margin-top: 0.08rem;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .item-id-badge.is-checked {
+      background: #d1fae5;
+      color: var(--success-text);
+    }
+
+    .item-id-badge.is-failed {
+      background: var(--danger-soft);
+      color: var(--danger-text);
+      border: 1px solid var(--danger-border);
+    }
+
+    .item-title {
+      margin: 0;
+      font-size: 0.875rem;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--text);
+    }
+
+    .item-title.is-checked {
+      text-decoration: line-through;
+      color: #94a3b8;
+    }
+
+    .fail-tag {
+      display: inline-block;
+      margin-right: 0.35rem;
+      padding: 0.05rem 0.4rem;
+      border-radius: 5px;
+      background: var(--danger);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      vertical-align: 1px;
+    }
+
+    .item-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-shrink: 0;
+    }
+
+    .action-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      min-height: 1.7rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .action-chip:hover {
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+    }
+
+    .action-chip.has-note {
+      background: var(--warn-soft);
+      color: var(--warn-text);
+      border-color: var(--warn-border);
+    }
+
+    .action-chip.fail-chip:hover,
+    .action-chip.fail-chip.is-failed {
+      background: var(--danger-soft);
+      color: var(--danger-text);
+      border-color: var(--danger-border);
+    }
+
+    .item-subline {
+      margin: 0.35rem 0 0 1.85rem;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    .item-subline.is-checked {
+      text-decoration: line-through;
+      color: #94a3b8;
+    }
+
+    .saved-note {
+      margin: 0.55rem 0 0 1.85rem;
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 0.35rem;
+      padding: 0.4rem 0.65rem;
+      border-radius: var(--radius-sm);
+      background: var(--warn-soft);
+      border: 1px solid var(--warn-border);
+      font-size: 0.78rem;
+      color: var(--warn-text);
+      overflow-wrap: anywhere;
+    }
+
+    .saved-note-label {
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .note-editor {
+      margin: 0.65rem 0 0 1.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    @media (min-width: 640px) {
+      .note-editor {
+        flex-direction: row;
+        align-items: center;
+      }
+    }
+
+    .note-input {
+      flex: 1;
+      min-height: 2rem;
+      padding: 0.4rem 0.7rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--accent-border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.8rem;
+    }
+
+    .note-editor-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .btn-xs {
+      min-height: 1.95rem;
+      padding: 0.3rem 0.7rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.75rem;
+    }
+
+    /* Empty State */
+    .empty-state {
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .empty-state[hidden] {
+      display: none;
+    }
+
+    .empty-icon {
+      width: 3rem;
+      height: 3rem;
+      border-radius: var(--radius-md);
+      background: var(--surface-muted);
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .empty-title {
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .empty-desc {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* Footer */
+    .page-footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      padding-top: 0.25rem;
+    }
+
+    /* Native Modal <dialog> */
+    dialog.reset-dialog {
+      width: min(24rem, calc(100% - 2rem));
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-lg);
+    }
+
+    dialog.reset-dialog:modal {
+      overscroll-behavior: contain;
+    }
+
+    dialog.reset-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(2px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    .dialog-inner {
+      padding: 1.35rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .dialog-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.85rem;
+    }
+
+    .dialog-icon {
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: var(--radius-md);
+      background: var(--danger-soft);
+      color: var(--danger);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .dialog-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .dialog-desc {
+      margin: 0.3rem 0 0;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .dialog-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      padding-top: 0.25rem;
+    }
+
+    /* Toast */
+    .toast-region {
+      position: fixed;
+      right: 1.25rem;
+      bottom: 1.25rem;
+      z-index: 40;
+      pointer-events: none;
+    }
+
+    .toast {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.65rem 1rem;
+      border-radius: var(--radius-md);
+      background: var(--text);
+      color: #ffffff;
+      font-size: 0.82rem;
+      font-weight: 500;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      transform: translateY(1rem);
+      transition: opacity 220ms ease, transform 220ms ease;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast-icon {
+      color: #34d399;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header & Progress Card -->
+    <header class="card header-card">
+      <div class="header-top">
+        <div class="header-meta">
+          <div class="badge">
+            <span class="badge-dot" aria-hidden="true"></span>
+            <span id="runbook-badge">Live Smoke Test Runbook</span>
+          </div>
+          <h1 id="runbook-title" class="page-title">Live Smoke Test Runbook</h1>
+          <p id="runbook-subtitle" class="page-subtitle"></p>
+        </div>
+
+        <div class="header-actions">
+          <button id="copy-summary-btn" type="button" class="btn btn-primary">
+            <svg class="icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span id="copy-summary-label">Copy Markdown Summary</span>
+          </button>
+
+          <button id="reset-all-btn" type="button" class="btn btn-danger-outline">
+            <svg class="icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Reset All</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress Bar & Counters -->
+      <div class="progress-wrap">
+        <div class="progress-header">
+          <div class="progress-stats">
+            <span id="progress-text" class="progress-text">0 / 0 passed</span>
+            <span id="open-count-chip" class="stat-chip stat-chip-open">0 open</span>
+            <span id="fail-count-chip" class="stat-chip stat-chip-fail" hidden>0 failed</span>
+          </div>
+          <span id="progress-percent" class="progress-percent">0%</span>
+        </div>
+        <div
+          id="progress-track"
+          class="progress-track"
+          role="progressbar"
+          aria-label="Smoke test pass progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <div id="progress-bar" class="progress-fill"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Automatic Completion Banner (Revealed at 100% pass) -->
+    <section id="completion-banner" class="completion-banner" aria-live="polite" hidden>
+      <div class="completion-body">
+        <div class="completion-icon" aria-hidden="true">
+          <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div>
+          <h2 id="completion-title" class="completion-title">All Checks Passed!</h2>
+          <p id="completion-summary" class="completion-desc"></p>
+        </div>
+      </div>
+      <button id="banner-copy-btn" type="button" class="btn btn-success">
+        Copy Final Report
+      </button>
+    </section>
+
+    <!-- Collapsible Test-Script / Commands Panel -->
+    <details id="script-panel" class="card script-panel">
+      <summary class="script-summary">
+        <span class="script-summary-left">
+          <span class="script-icon-box" aria-hidden="true">
+            <svg class="icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </span>
+          <span>
+            <span id="script-panel-title" class="script-title">Smoke-Test Script</span>
+            <span id="script-panel-subtitle" class="script-subtitle"></span>
+          </span>
+        </span>
+        <span class="script-toggle-indicator">
+          <span id="script-toggle-label">Show Script</span>
+          <svg class="script-chevron" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </span>
+      </summary>
+      <div id="script-panel-content" class="script-content"></div>
+    </details>
+
+    <!-- Search & Filter Controls -->
+    <search class="card filter-card" aria-label="Filter checklist items">
+      <div class="filter-row">
+        <div class="search-box">
+          <label for="search-input" class="visually-hidden">Search checklist items</label>
+          <svg class="icon search-icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            id="search-input"
+            type="search"
+            class="search-input"
+            placeholder="Filter items by keyword, ID, stage, or note..."
+          />
+          <button
+            id="clear-search-btn"
+            type="button"
+            class="search-clear-btn"
+            aria-label="Clear search"
+            hidden
+          >
+            <svg class="icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="status-group" role="group" aria-label="Filter by completion status">
+          <button data-status="all" type="button" class="status-btn" aria-pressed="true">All</button>
+          <button data-status="open" type="button" class="status-btn" aria-pressed="false">Open</button>
+          <button data-status="done" type="button" class="status-btn" aria-pressed="false">Done</button>
+        </div>
+      </div>
+
+      <div id="stage-pills" class="stage-pills" role="group" aria-label="Filter by stage"></div>
+    </search>
+
+    <!-- Interactive Checklist -->
+    <main id="checklist-container" class="checklist-main"></main>
+
+    <!-- Empty Filter State -->
+    <section id="empty-state" class="card empty-state" hidden>
+      <div class="empty-icon" aria-hidden="true">
+        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </div>
+      <h2 class="empty-title">No checklist items match your filters</h2>
+      <p class="empty-desc">Clear your search keyword or switch back to "All Stages" and "All".</p>
+      <button id="clear-filters-btn" type="button" class="btn btn-subtle">Clear All Filters</button>
+    </section>
+
+    <!-- Footer -->
+    <footer class="page-footer">
+      Progress &amp; notes save automatically in your browser (<code id="storage-key-display" class="inline-code"></code>).
+    </footer>
+  </div>
+
+  <!-- Native Modal Confirmation Dialog -->
+  <dialog id="reset-dialog" class="reset-dialog" closedby="any" aria-labelledby="reset-dialog-title">
+    <form method="dialog" class="dialog-inner">
+      <div class="dialog-top">
+        <div class="dialog-icon" aria-hidden="true">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <div>
+          <h1 id="reset-dialog-title" class="dialog-title">Reset all progress?</h1>
+          <p id="reset-dialog-desc" class="dialog-desc"></p>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-secondary" autofocus>Cancel</button>
+        <button type="submit" value="confirm" class="btn btn-danger">Yes, Reset All</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Live Status Toast -->
+  <div class="toast-region" role="region" aria-label="Notifications">
+    <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true">
+      <svg class="icon toast-icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toast-message"></span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. RUNBOOK CONFIGURATION (Edit ONLY this object to customize the runbook)
+      // =========================================================================
+      // Live Smoke Test Runbook (STR) Standard:
+      // - Keep `id` stable per project/runbook and bump `version` whenever items
+      //   change so saved localStorage progress never collides with stale runs.
+      // - Inline `backticks` inside `subtitle`, `title`, and `subline` render as
+      //   monospace code pills automatically.
+      // - Set `scriptPanel.steps` to `[]` if this runbook has no copyable script.
+      const RUNBOOK_CONFIG = {
+        id: 'sample-release-smoke-test',
+        version: '1.0.0',
+        badge: 'Live Smoke Test Runbook',
+        title: 'Sample Feature Live Smoke Test Checklist',
+        subtitle:
+          'End-to-end verification template for `your-skill-or-app` in `staging` (target: `v1.0.0`). Edit `RUNBOOK_CONFIG` to adapt.',
+        completionTitle: 'All Smoke-Test Checks Passed!',
+        completionSummary:
+          'Verification is complete. Copy the Markdown report to paste into a Gemini Notebook distillation turn, GitHub issue, or PR.',
+        scriptPanel: {
+          title: 'Smoke-Test Script & Prompts',
+          subtitle: 'Copy-ready commands or prompts for a fresh test run',
+          steps: [
+            {
+              label: 'Step 1 — Initialize Fresh Test Session',
+              code: '@your-skill Start verification session on staging fixture',
+            },
+            {
+              label: 'Step 2 — Exercise Core Behavior & State Update',
+              code: 'Run the primary workflow with a realistic sample input and record one off-topic tangent to test filtering.',
+            },
+            {
+              label: 'Step 3 — Trigger Preview / Dry-Run Gate',
+              code: 'preview',
+            },
+            {
+              label: 'Step 4 — Approve Commit & Verify Cleanup',
+              code: 'approve',
+            },
+          ],
+        },
+        stages: [
+          { id: 'pre-flight', label: 'Stage 1: Pre-Flight' },
+          { id: 'core-flow', label: 'Stage 2: Core Workflow' },
+          { id: 'guardrails', label: 'Stage 3: Preview Gate & Guardrails' },
+          { id: 'teardown', label: 'Stage 4: Commit & Cleanup' },
+        ],
+        items: [
+          {
+            id: 1,
+            stageId: 'pre-flight',
+            title: 'Confirm target build or skill version is active.',
+            subline: 'Verify older conflicting versions or legacy drafts are disabled before starting the run.',
+          },
+          {
+            id: 2,
+            stageId: 'pre-flight',
+            title: 'Confirm clean fixture state and required connectors.',
+            subline: 'Check that sample inputs exist and read-only reference files remain untouched.',
+          },
+          {
+            id: 3,
+            stageId: 'core-flow',
+            title: 'Verify initial audit and status summary output.',
+            subline: 'Expected metadata, active scope, and open action items display accurately on the first turn.',
+          },
+          {
+            id: 4,
+            stageId: 'core-flow',
+            title: 'Verify primary workflow handles realistic input without drift.',
+            subline: 'Confirm core output formatting, counters, or focus indicators update as specified.',
+          },
+          {
+            id: 5,
+            stageId: 'guardrails',
+            title: 'Verify dry-run or preview gate performs zero mutations.',
+            subline: 'Confirm exact target names/paths are previewed and execution halts until explicit approval.',
+          },
+          {
+            id: 6,
+            stageId: 'guardrails',
+            title: 'Verify omitted tangents and edge-case warnings are surfaced.',
+            subline: 'Check that out-of-scope notes are flagged explicitly rather than silently dropped or merged.',
+          },
+          {
+            id: 7,
+            stageId: 'teardown',
+            title: 'Verify approved commit succeeds cleanly with expected final state.',
+            subline: 'Confirm newly written output is live, superseded artifacts are handled safely, and no duplicate copies exist.',
+          },
+          {
+            id: 8,
+            stageId: 'teardown',
+            title: 'Archive or remove temporary smoke-test artifacts.',
+            subline: 'Leave the target workspace or notebook in a clean, reproducible state and export the Markdown summary.',
+          },
+        ],
+      };
+
+      // =========================================================================
+      // 2. DERIVED KEYS & STATE MANAGEMENT
+      // =========================================================================
+      function sanitizeKeySegment(val) {
+        return String(val || 'default')
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9._-]+/g, '_')
+          .replace(/^_+|_+$/g, '') || 'default';
+      }
+
+      const STORAGE_KEY = `str_runbook_${sanitizeKeySegment(RUNBOOK_CONFIG.id)}_v${sanitizeKeySegment(RUNBOOK_CONFIG.version)}`;
+      const ITEMS = Array.isArray(RUNBOOK_CONFIG.items) ? RUNBOOK_CONFIG.items : [];
+      const STAGES = Array.isArray(RUNBOOK_CONFIG.stages) ? RUNBOOK_CONFIG.stages : [];
+      const SCRIPT_STEPS =
+        RUNBOOK_CONFIG.scriptPanel && Array.isArray(RUNBOOK_CONFIG.scriptPanel.steps)
+          ? RUNBOOK_CONFIG.scriptPanel.steps
+          : [];
+
+      const STAGE_MAP = new Map(STAGES.map((stage) => [stage.id, stage]));
+
+      let state = {
+        checked: {}, // { [itemIdStr]: boolean }
+        failed: {},  // { [itemIdStr]: boolean }
+        notes: {},   // { [itemIdStr]: string }
+      };
+
+      let uiState = {
+        activeStage: 'all',
+        activeStatus: 'all', // 'all' | 'open' | 'done'
+        searchQuery: '',
+        editingNoteId: null,
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            state.checked = parsed.checked && typeof parsed.checked === 'object' ? parsed.checked : {};
+            state.failed = parsed.failed && typeof parsed.failed === 'object' ? parsed.failed : {};
+            state.notes = parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {};
+          }
+        } catch (err) {
+          console.warn('Could not read saved runbook state:', err);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn('Could not persist runbook state:', err);
+        }
+      }
+
+      // =========================================================================
+      // 3. UTILITIES
+      // =========================================================================
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatInlineCode(text) {
+        return escapeHtml(text).replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+      }
+
+      function getItemKey(item) {
+        return String(item.id);
+      }
+
+      async function copyToClipboard(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch (_) {
+            // Fall through to execCommand fallback for file:// or restricted iframes.
+          }
+        }
+        try {
+          const textarea = document.createElement('textarea');
+          textarea.value = text;
+          textarea.setAttribute('readonly', '');
+          textarea.style.position = 'fixed';
+          textarea.style.top = '-9999px';
+          textarea.style.left = '-9999px';
+          document.body.appendChild(textarea);
+          textarea.select();
+          textarea.setSelectionRange(0, textarea.value.length);
+          const ok = document.execCommand('copy');
+          document.body.removeChild(textarea);
+          return ok;
+        } catch (err) {
+          console.error('Copy failed:', err);
+          return false;
+        }
+      }
+
+      let toastTimer = null;
+      function showToast(message) {
+        const toast = document.getElementById('toast');
+        const msgEl = document.getElementById('toast-message');
+        msgEl.textContent = message;
+        toast.classList.add('is-visible');
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove('is-visible');
+        }, 2400);
+      }
+
+      function formatTimestamp(date) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      }
+
+      function generateMarkdownSummary() {
+        const total = ITEMS.length;
+        const passed = ITEMS.filter((item) => !!state.checked[getItemKey(item)]).length;
+        const failed = ITEMS.filter((item) => !state.checked[getItemKey(item)] && !!state.failed[getItemKey(item)]).length;
+        const open = total - passed - failed;
+        const pct = total > 0 ? Math.round((passed / total) * 100) : 0;
+
+        const lines = [
+          `# ${RUNBOOK_CONFIG.title} — Results`,
+          `**Runbook:** \`${RUNBOOK_CONFIG.id}\` (\`v${RUNBOOK_CONFIG.version}\`) | **Exported:** ${formatTimestamp(new Date())}`,
+          `**Summary:** ${passed} / ${total} passed (${pct}%) | **Failed:** ${failed} | **Open:** ${open}`,
+          '',
+        ];
+
+        STAGES.forEach((stage) => {
+          const stageItems = ITEMS.filter((item) => item.stageId === stage.id);
+          if (stageItems.length === 0) return;
+          const stagePassed = stageItems.filter((item) => !!state.checked[getItemKey(item)]).length;
+          const stageFailed = stageItems.filter(
+            (item) => !state.checked[getItemKey(item)] && !!state.failed[getItemKey(item)]
+          ).length;
+          const failSuffix = stageFailed > 0 ? `, ${stageFailed} failed` : '';
+          lines.push(`## ${stage.label} (${stagePassed}/${stageItems.length} passed${failSuffix})`);
+
+          stageItems.forEach((item) => {
+            const key = getItemKey(item);
+            const isPassed = !!state.checked[key];
+            const isFailed = !isPassed && !!state.failed[key];
+            const mark = isPassed ? 'x' : ' ';
+            const failPrefix = isFailed ? '**[FAIL]** ' : '';
+            lines.push(`- [${mark}] **${item.id}.** ${failPrefix}${item.title}`);
+            const note = (state.notes[key] || '').trim();
+            if (note) {
+              lines.push(`  - *Note:* ${note}`);
+            }
+          });
+          lines.push('');
+        });
+
+        return lines.join('\n').trim();
+      }
+
+      // =========================================================================
+      // 4. RENDERING
+      // =========================================================================
+      function renderStaticChrome() {
+        document.title = RUNBOOK_CONFIG.title || 'Live Smoke Test Runbook';
+        document.getElementById('runbook-badge').textContent =
+          RUNBOOK_CONFIG.badge || 'Live Smoke Test Runbook';
+        document.getElementById('runbook-title').textContent =
+          RUNBOOK_CONFIG.title || 'Live Smoke Test Runbook';
+        document.getElementById('runbook-subtitle').innerHTML = formatInlineCode(
+          RUNBOOK_CONFIG.subtitle || ''
+        );
+        document.getElementById('completion-summary').innerHTML = formatInlineCode(
+          RUNBOOK_CONFIG.completionSummary || 'All checks passed.'
+        );
+        document.getElementById('storage-key-display').textContent = STORAGE_KEY;
+        document.getElementById('reset-dialog-desc').textContent =
+          `This will clear pass/fail states and saved observation notes across all ${ITEMS.length} item(s). This action cannot be undone.`;
+      }
+
+      function renderScriptPanel() {
+        const panel = document.getElementById('script-panel');
+        if (SCRIPT_STEPS.length === 0) {
+          panel.hidden = true;
+          return;
+        }
+        panel.hidden = false;
+
+        document.getElementById('script-panel-title').textContent =
+          (RUNBOOK_CONFIG.scriptPanel && RUNBOOK_CONFIG.scriptPanel.title) || 'Smoke-Test Script';
+        document.getElementById('script-panel-subtitle').textContent =
+          (RUNBOOK_CONFIG.scriptPanel && RUNBOOK_CONFIG.scriptPanel.subtitle) || '';
+
+        const content = document.getElementById('script-panel-content');
+        content.innerHTML = SCRIPT_STEPS.map((step, idx) => {
+          const labelId = `script-step-label-${idx}`;
+          return `
+            <div class="script-step-card">
+              <div class="script-step-header">
+                <span id="${labelId}" class="script-step-label">${escapeHtml(step.label)}</span>
+                <button
+                  type="button"
+                  data-copy-step="${idx}"
+                  class="btn-copy-step"
+                  aria-label="Copy ${escapeHtml(step.label)}"
+                >
+                  <svg class="icon-sm" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                  </svg>
+                  <span>Copy</span>
+                </button>
+              </div>
+              <pre class="script-code-block" role="region" aria-labelledby="${labelId}" tabindex="0"><code>${escapeHtml(step.code)}</code></pre>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderProgress() {
+        const total = ITEMS.length;
+        const passed = ITEMS.filter((item) => !!state.checked[getItemKey(item)]).length;
+        const failed = ITEMS.filter(
+          (item) => !state.checked[getItemKey(item)] && !!state.failed[getItemKey(item)]
+        ).length;
+        const open = total - passed;
+        const pct = total > 0 ? Math.round((passed / total) * 100) : 0;
+        const isComplete = total > 0 && passed === total;
+
+        document.getElementById('progress-text').textContent = `${passed} / ${total} passed`;
+        document.getElementById('open-count-chip').textContent = `${open} open`;
+
+        const failChip = document.getElementById('fail-count-chip');
+        failChip.hidden = failed === 0;
+        failChip.textContent = `${failed} failed`;
+
+        const pctEl = document.getElementById('progress-percent');
+        pctEl.textContent = `${pct}%`;
+        pctEl.classList.toggle('is-complete', isComplete);
+
+        const track = document.getElementById('progress-track');
+        track.setAttribute('aria-valuenow', String(pct));
+
+        const bar = document.getElementById('progress-bar');
+        bar.style.width = `${pct}%`;
+        bar.classList.toggle('is-complete', isComplete);
+
+        const banner = document.getElementById('completion-banner');
+        banner.hidden = !isComplete;
+        document.getElementById('completion-title').textContent =
+          RUNBOOK_CONFIG.completionTitle || `All ${total}/${total} Checks Passed!`;
+      }
+
+      function renderStagePills() {
+        const container = document.getElementById('stage-pills');
+        const pills = [
+          { id: 'all', label: `All Stages (${ITEMS.length})` },
+          ...STAGES.map((stage) => {
+            const count = ITEMS.filter((item) => item.stageId === stage.id).length;
+            return { id: stage.id, label: `${stage.label} (${count})` };
+          }),
+        ];
+
+        container.innerHTML = pills
+          .map((pill) => {
+            const isActive = uiState.activeStage === pill.id;
+            return `
+              <button
+                type="button"
+                data-stage-pill="${escapeHtml(pill.id)}"
+                class="stage-pill"
+                aria-pressed="${isActive}"
+              >
+                ${escapeHtml(pill.label)}
+              </button>
+            `;
+          })
+          .join('');
+      }
+
+      function renderChecklist() {
+        const container = document.getElementById('checklist-container');
+        const emptyState = document.getElementById('empty-state');
+        const query = uiState.searchQuery.trim().toLowerCase();
+
+        const visibleItems = ITEMS.filter((item) => {
+          const key = getItemKey(item);
+          if (uiState.activeStage !== 'all' && item.stageId !== uiState.activeStage) {
+            return false;
+          }
+          const isPassed = !!state.checked[key];
+          if (uiState.activeStatus === 'open' && isPassed) return false;
+          if (uiState.activeStatus === 'done' && !isPassed) return false;
+
+          if (query) {
+            const stageObj = STAGE_MAP.get(item.stageId);
+            const stageLabel = stageObj ? stageObj.label : '';
+            const haystack = `${item.id} ${item.title} ${item.subline || ''} ${stageLabel} ${state.notes[key] || ''}`.toLowerCase();
+            if (!haystack.includes(query)) return false;
+          }
+          return true;
+        });
+
+        if (visibleItems.length === 0) {
+          container.innerHTML = '';
+          emptyState.hidden = false;
+          return;
+        }
+        emptyState.hidden = true;
+
+        const sectionsHtml = [];
+        STAGES.forEach((stage) => {
+          const stageVisible = visibleItems.filter((item) => item.stageId === stage.id);
+          if (stageVisible.length === 0) return;
+
+          const allStageItems = ITEMS.filter((item) => item.stageId === stage.id);
+          const stagePassedCount = allStageItems.filter((item) => !!state.checked[getItemKey(item)]).length;
+          const allStageDone = stagePassedCount === allStageItems.length && allStageItems.length > 0;
+
+          const rowsHtml = stageVisible
+            .map((item) => {
+              const key = getItemKey(item);
+              const isChecked = !!state.checked[key];
+              const isFailed = !isChecked && !!state.failed[key];
+              const noteText = (state.notes[key] || '').trim();
+              const isEditing = uiState.editingNoteId === key;
+              const rowClass = isChecked ? 'is-checked' : isFailed ? 'is-failed' : '';
+
+              return `
+                <div data-item-row="${escapeHtml(key)}" class="checklist-row ${rowClass}">
+                  <div class="item-layout">
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked="${isChecked}"
+                      aria-label="Mark item ${escapeHtml(key)} as passed"
+                      data-toggle-id="${escapeHtml(key)}"
+                      class="checkbox-btn ${rowClass}"
+                    >
+                      <svg class="checkbox-mark" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                    </button>
+
+                    <div class="item-body">
+                      <div class="item-top">
+                        <div class="item-heading">
+                          <span class="item-id-badge ${rowClass}">${escapeHtml(key)}</span>
+                          <p class="item-title ${isChecked ? 'is-checked' : ''}">
+                            ${isFailed ? '<span class="fail-tag">FAIL</span>' : ''}${formatInlineCode(item.title)}
+                          </p>
+                        </div>
+
+                        <div class="item-actions">
+                          <button
+                            type="button"
+                            data-fail-btn="${escapeHtml(key)}"
+                            class="action-chip fail-chip ${isFailed ? 'is-failed' : ''}"
+                            aria-pressed="${isFailed}"
+                            aria-label="${isFailed ? 'Clear fail flag' : 'Flag item as failed'} for item ${escapeHtml(key)}"
+                          >
+                            <span>${isFailed ? 'Failed' : 'Fail'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-note-btn="${escapeHtml(key)}"
+                            class="action-chip ${noteText ? 'has-note' : ''}"
+                            aria-label="${noteText ? 'Edit observation note' : 'Add observation note'} for item ${escapeHtml(key)}"
+                          >
+                            <svg class="icon-sm" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                            <span>${noteText ? 'Edit Note' : '+ Note'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      ${
+                        item.subline
+                          ? `<p class="item-subline ${isChecked ? 'is-checked' : ''}">${formatInlineCode(item.subline)}</p>`
+                          : ''
+                      }
+
+                      ${
+                        noteText && !isEditing
+                          ? `
+                            <div class="saved-note">
+                              <span class="saved-note-label">Note:</span>
+                              <span>${escapeHtml(noteText)}</span>
+                            </div>
+                          `
+                          : ''
+                      }
+
+                      ${
+                        isEditing
+                          ? `
+                            <div class="note-editor" data-note-editor="${escapeHtml(key)}">
+                              <label for="note-input-${escapeHtml(key)}" class="visually-hidden">Observation note for item ${escapeHtml(key)}</label>
+                              <input
+                                id="note-input-${escapeHtml(key)}"
+                                type="text"
+                                data-note-input="${escapeHtml(key)}"
+                                class="note-input"
+                                value="${escapeHtml(state.notes[key] || '')}"
+                                placeholder="Record pass/fail observation or evidence..."
+                              />
+                              <div class="note-editor-actions">
+                                <button type="button" data-save-note="${escapeHtml(key)}" class="btn btn-primary btn-xs">Save</button>
+                                <button type="button" data-cancel-note="${escapeHtml(key)}" class="btn btn-secondary btn-xs">Cancel</button>
+                              </div>
+                            </div>
+                          `
+                          : ''
+                      }
+                    </div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+
+          sectionsHtml.push(`
+            <section class="card stage-card">
+              <div class="stage-header">
+                <div class="stage-header-left">
+                  <h2 class="stage-title">${escapeHtml(stage.label)}</h2>
+                  <span class="stage-badge ${allStageDone ? 'is-done' : ''}">
+                    ${stagePassedCount}/${allStageItems.length}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-check-stage="${escapeHtml(stage.id)}"
+                  class="stage-toggle-btn"
+                >
+                  ${allStageDone ? 'Uncheck stage' : 'Check all in stage'}
+                </button>
+              </div>
+              <div class="stage-items">${rowsHtml}</div>
+            </section>
+          `);
+        });
+
+        container.innerHTML = sectionsHtml.join('');
+
+        if (uiState.editingNoteId !== null) {
+          const input = container.querySelector(`[data-note-input="${CSS.escape(uiState.editingNoteId)}"]`);
+          if (input) {
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+          }
+        }
+      }
+
+      function renderAll() {
+        renderProgress();
+        renderStagePills();
+        renderChecklist();
+      }
+
+      // =========================================================================
+      // 5. EVENT HANDLERS
+      // =========================================================================
+      function bindEvents() {
+        // Collapsible Script Panel toggle label sync
+        const scriptPanel = document.getElementById('script-panel');
+        const scriptToggleLabel = document.getElementById('script-toggle-label');
+        scriptPanel.addEventListener('toggle', () => {
+          scriptToggleLabel.textContent = scriptPanel.open ? 'Hide Script' : 'Show Script';
+        });
+
+        // Copy Step buttons inside Script Panel
+        document.getElementById('script-panel-content').addEventListener('click', async (e) => {
+          const btn = e.target.closest('[data-copy-step]');
+          if (!btn) return;
+          const idx = Number(btn.getAttribute('data-copy-step'));
+          const step = SCRIPT_STEPS[idx];
+          if (!step) return;
+          const ok = await copyToClipboard(step.code);
+          if (ok) {
+            const labelSpan = btn.querySelector('span');
+            const original = labelSpan.textContent;
+            labelSpan.textContent = 'Copied!';
+            btn.classList.add('is-copied');
+            showToast(`Copied ${step.label.split('—')[0].trim()}`);
+            setTimeout(() => {
+              labelSpan.textContent = original;
+              btn.classList.remove('is-copied');
+            }, 1500);
+          }
+        });
+
+        // Copy Markdown Summary (Header & Completion Banner)
+        const handleCopySummary = async () => {
+          const md = generateMarkdownSummary();
+          const ok = await copyToClipboard(md);
+          if (ok) {
+            showToast('Markdown summary copied to clipboard!');
+            const label = document.getElementById('copy-summary-label');
+            const orig = label.textContent;
+            label.textContent = 'Copied!';
+            setTimeout(() => {
+              label.textContent = orig;
+            }, 1600);
+          }
+        };
+        document.getElementById('copy-summary-btn').addEventListener('click', handleCopySummary);
+        document.getElementById('banner-copy-btn').addEventListener('click', handleCopySummary);
+
+        // Native <dialog> Reset Flow + Safari light-dismiss fallback
+        const resetDialog = document.getElementById('reset-dialog');
+        document.getElementById('reset-all-btn').addEventListener('click', () => {
+          resetDialog.showModal();
+        });
+        resetDialog.addEventListener('close', () => {
+          const choice = resetDialog.returnValue;
+          resetDialog.returnValue = '';
+          if (choice === 'confirm') {
+            state = { checked: {}, failed: {}, notes: {} };
+            uiState.editingNoteId = null;
+            saveState();
+            renderAll();
+            showToast('Checklist progress and notes reset.');
+          }
+        });
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+          const isOutside = (e, dialog) => {
+            const rect = dialog.getBoundingClientRect();
+            return e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
+          };
+          let pressedOutside = false;
+          resetDialog.addEventListener('pointerdown', (e) => {
+            pressedOutside = isOutside(e, resetDialog);
+          });
+          resetDialog.addEventListener('pointerup', (e) => {
+            if (pressedOutside && isOutside(e, resetDialog)) {
+              resetDialog.close('');
+            }
+          });
+        }
+
+        // Instant Keyword Search
+        const searchInput = document.getElementById('search-input');
+        const clearSearchBtn = document.getElementById('clear-search-btn');
+        searchInput.addEventListener('input', (e) => {
+          uiState.searchQuery = e.target.value;
+          clearSearchBtn.hidden = !uiState.searchQuery;
+          renderChecklist();
+        });
+        clearSearchBtn.addEventListener('click', () => {
+          uiState.searchQuery = '';
+          searchInput.value = '';
+          clearSearchBtn.hidden = true;
+          renderChecklist();
+          searchInput.focus();
+        });
+
+        // Status Filter (all / open / done)
+        const statusButtons = Array.from(document.querySelectorAll('.status-btn'));
+        statusButtons.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            uiState.activeStatus = btn.getAttribute('data-status');
+            statusButtons.forEach((b) => {
+              b.setAttribute('aria-pressed', String(b === btn));
+            });
+            renderChecklist();
+          });
+        });
+
+        // Stage Pills Delegation
+        document.getElementById('stage-pills').addEventListener('click', (e) => {
+          const pill = e.target.closest('[data-stage-pill]');
+          if (!pill) return;
+          uiState.activeStage = pill.getAttribute('data-stage-pill');
+          renderStagePills();
+          renderChecklist();
+        });
+
+        // Clear All Filters (Empty State)
+        document.getElementById('clear-filters-btn').addEventListener('click', () => {
+          uiState.activeStage = 'all';
+          uiState.activeStatus = 'all';
+          uiState.searchQuery = '';
+          searchInput.value = '';
+          clearSearchBtn.hidden = true;
+          statusButtons.forEach((b) => {
+            b.setAttribute('aria-pressed', String(b.getAttribute('data-status') === 'all'));
+          });
+          renderAll();
+        });
+
+        // Checklist Interactions (Stage toggle, Fail flag, Note CRUD, Row pass toggle)
+        const checklistContainer = document.getElementById('checklist-container');
+        checklistContainer.addEventListener('click', (e) => {
+          const stageBtn = e.target.closest('[data-check-stage]');
+          if (stageBtn) {
+            const stageId = stageBtn.getAttribute('data-check-stage');
+            const stageItems = ITEMS.filter((item) => item.stageId === stageId);
+            const allDone = stageItems.every((item) => !!state.checked[getItemKey(item)]);
+            stageItems.forEach((item) => {
+              const key = getItemKey(item);
+              state.checked[key] = !allDone;
+              if (!allDone) delete state.failed[key];
+            });
+            saveState();
+            renderAll();
+            return;
+          }
+
+          const failBtn = e.target.closest('[data-fail-btn]');
+          if (failBtn) {
+            e.stopPropagation();
+            const key = failBtn.getAttribute('data-fail-btn');
+            const nextFailed = !state.failed[key];
+            if (nextFailed) {
+              state.failed[key] = true;
+              state.checked[key] = false;
+            } else {
+              delete state.failed[key];
+            }
+            saveState();
+            renderAll();
+            return;
+          }
+
+          const noteBtn = e.target.closest('[data-note-btn]');
+          if (noteBtn) {
+            e.stopPropagation();
+            const key = noteBtn.getAttribute('data-note-btn');
+            uiState.editingNoteId = uiState.editingNoteId === key ? null : key;
+            renderChecklist();
+            return;
+          }
+
+          const saveNoteBtn = e.target.closest('[data-save-note]');
+          if (saveNoteBtn) {
+            e.stopPropagation();
+            const key = saveNoteBtn.getAttribute('data-save-note');
+            const input = checklistContainer.querySelector(`[data-note-input="${CSS.escape(key)}"]`);
+            if (input) {
+              const val = input.value.trim();
+              if (val) {
+                state.notes[key] = val;
+              } else {
+                delete state.notes[key];
+              }
+              saveState();
+            }
+            uiState.editingNoteId = null;
+            renderChecklist();
+            return;
+          }
+
+          const cancelNoteBtn = e.target.closest('[data-cancel-note]');
+          if (cancelNoteBtn) {
+            e.stopPropagation();
+            uiState.editingNoteId = null;
+            renderChecklist();
+            return;
+          }
+
+          if (e.target.closest('.note-editor')) return;
+
+          const row = e.target.closest('[data-item-row]');
+          if (row) {
+            const key = row.getAttribute('data-item-row');
+            const nextChecked = !state.checked[key];
+            state.checked[key] = nextChecked;
+            if (nextChecked) delete state.failed[key];
+            saveState();
+            renderAll();
+          }
+        });
+
+        checklistContainer.addEventListener('keydown', (e) => {
+          const input = e.target.closest('[data-note-input]');
+          if (!input) return;
+          const key = input.getAttribute('data-note-input');
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const val = input.value.trim();
+            if (val) {
+              state.notes[key] = val;
+            } else {
+              delete state.notes[key];
+            }
+            saveState();
+            uiState.editingNoteId = null;
+            renderChecklist();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            uiState.editingNoteId = null;
+            renderChecklist();
+          }
+        });
+      }
+
+      // =========================================================================
+      // 6. INITIALIZATION
+      // =========================================================================
+      loadState();
+      renderStaticChrome();
+      renderScriptPanel();
+      renderAll();
+      bindEvents();
+    })();
+  </script>
+</body>
+</html>

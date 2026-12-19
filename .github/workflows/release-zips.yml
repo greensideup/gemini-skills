@@ -92,7 +92,7 @@ jobs:
 
           if [ "${is_release}" = "true" ]; then
             if [[ ! "${release_tag}" =~ ^([a-z0-9]+(-[a-z0-9]+)*)-v([0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?)$ ]]; then
-              echo "::error::Release tag '${release_tag}' must match '<skill-name>-v<MAJOR>.<MINOR>.<PATCH>' (e.g., notebook-distill-v2.1.0)."
+              echo "::error::Release tag '${release_tag}' must match '<skill-name>-v<MAJOR>.<MINOR>.<PATCH>' (e.g., chat-to-notebook-v2.2.0)."
               exit 1
             fi
             target_skill="${BASH_REMATCH[1]}"

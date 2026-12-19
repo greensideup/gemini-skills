@@ -15,6 +15,22 @@ This repository follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ---
 
+## [chat-to-notebook-v2.2.0] - 2026-12-19
+
+Renames `notebook-distill` to `chat-to-notebook` (`skills/chat-to-notebook/SKILL.md`), hardens Notebook session management and versioning safety, standardizes `@` skill invocation, and adds a reusable offline smoke-test runbook template.
+
+### Changed
+- **Skill Rename & `@` Invocation:** Renamed `skills/notebook-distill/` to `skills/chat-to-notebook/` (`v2.2.0`), preserved the v2.1.x baseline under `skills/chat-to-notebook/evals/`, and standardized Gemini Apps skill invocations to `@chat-to-notebook` across `SKILL.md` and `README.md`.
+- **Two-Beat Create-Then-Delete Versioning:** Replaced in-place updates with Beat 1 (create `[C] <Topic Title> [vX.Y]` and visibly confirm) followed by Beat 2 (prompt before deleting superseded `[vX.Y-1]`).
+- **Canonical Schema & Sidebar Hygiene:** Adopted `[C] <Topic Title> [vX.Y]` titles, bare `<Topic Title>` links in `**Related Files:**`, optional `**Handoff:**` header overrides, `**Home:**` read-only snapshot checks, and Phase A `Delta Check` triage summaries.
+- **Session Focus, Park & Mute Unlinking & 3-Tier Handoff:** Added Focus anchoring, Mid-Distill Suppression, Zombie Chat Overtime footers, Turn-1 prior-chat unlinking guidance, and Full/Terse Beat 2 handoff precedence.
+
+### Added
+- **Consolidation Mode (`consolidate`):** Cross-file hygiene pass for duplicate versions, legacy pre-`[C]` titles, stale `**Related Files:**` links, orphaned Next Steps, and oversized files, gated through Phase A.
+- **Live Smoke Test Runbook (STR) Template:** Added zero-dependency, config-driven `templates/live-smoke-test-runbook.html` with versioned `localStorage` persistence, filtering, inline notes, and Markdown report export.
+
+---
+
 ## [notebook-distill-v2.1.1] - 2026-12-18
 
 Patch release hardening Phase B commits in `skills/notebook-distill/SKILL.md` against duplicate Notebook source writes observed during standalone smoke testing of `v2.1.0`.
