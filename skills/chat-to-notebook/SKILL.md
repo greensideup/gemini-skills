@@ -1,122 +1,109 @@
 ---
 name: chat-to-notebook
-description: Manage Gemini Notebook sessions and distill active Notebook chats or standalone Gemini chats into retrieval-optimized, versioned canonical Markdown (.md) files. Invoke via @chat-to-notebook, bare or with a target (distill -> NotebookName). Inside an active Notebook on Turn 1, audits loaded .md files and attached chats, flags duplicate versions, rolls up Open Next Steps, and tracks focus and a 25-point fuel gauge until the user types "distill" or "consolidate". In standalone chats, skips fuel tracking and jumps straight to two-phase distillation (preview gate with delta check, then safe create-then-delete commit).
-license: MIT
-compatibility: Designed for Gemini Apps with the Gemini Notebook connector enabled.
-metadata:
-  author: greensideup
-  version: "2.2.0"
+description: Manage Gemini Notebook sessions and distill active Notebook or standalone Gemini chats into retrieval-optimized, versioned canonical Markdown (.md) files. Invoke via @chat-to-notebook or /chat-to-notebook (bare or with `distill -> <NotebookName>`). In active Notebooks, Turn 1 locks formatting, runs an exception-only source/chat audit with shrink-guarded auto-sweep (Cancel falls back to Exceptions), surfaces intent-aware Open Next Steps, and tracks Focus and a 25-point fuel gauge until `distill` or `consolidate`. In standalone chats, skips fuel tracking and runs two-phase distillation (preview gate with delta check, then create-only commit with old-version sweep deferred to Turn 1). Do not auto-trigger for Grok Bot architecture design sessions unless explicitly invoked.
 ---
-
 # chat-to-notebook
 
-Govern active Gemini Notebook working sessions to prevent context rot, and distill active or standalone Gemini chats into chunk-safe, versioned canonical Markdown (`.md`) files through a strict preview-before-write gate and safe create-then-delete versioning.
+Govern active Gemini Notebook sessions to prevent context rot, and distill active or standalone chats into chunk-engineered, versioned canonical Markdown (`.md`) files via mandatory scoped reads, a preview-before-write gate, and create-only commits.
 
-## When to Use & Context Routing
+## Mode Routing
 
-Determine the active mode before taking any action:
+Determine mode before acting (never cross-bleed: no `25/25` fuel gauge in standalone chats; no Phase A distillation on Turn 1 of an active Notebook):
 
-1. **Standalone Chat Mode (outside an active Gemini Notebook):** Triggered when invoked bare (`@chat-to-notebook`) or with a target (e.g., `distill -> <NotebookName>`) inside a regular Gemini chat. Skip Step 1 completely (no fuel gauge, no Turn-1 audit) and jump straight to Step 2 (Standalone Target Resolution & Phase A).
-2. **Active Notebook Session Mode (inside an active Gemini Notebook):**
-   - **Turn 1:** Run Step 1 (source and chat audit, Open Next Steps rollup, and `25/25` fuel initialization). Do not trigger Phase A distillation on Turn 1.
-   - **Working Turns (Turns 2+):** Stay in Step 1, keep the active focus anchored, and deduct fuel every turn.
-   - **Distill (`distill`):** Jump to Step 2 (Phase A -> Phase B) to commit session takeaways into canonical `.md` file(s).
-   - **Consolidate (`consolidate`):** Jump to Step 2 (Consolidation Mode -> Phase A -> Phase B) to run a cross-file hygiene pass across existing canonical `.md` sources.
+1. **Standalone Chat Mode (outside an active Notebook):** Invoked bare (`@chat-to-notebook` / `/chat-to-notebook`) or with `distill -> <NotebookName>`. Skip Step 1; jump to Step 2 (Standalone Target Resolution -> Phase A).
+2. **Active Notebook Session Mode (inside an active Notebook):**
+   - **Turn 1:** Run Step 1 (format lock, audit + shrink-guarded auto-sweep, Open Next Steps, `25/25` fuel init).
+   - **Working Turns (2+):** Stay in Step 1, keep Focus anchored, deduct fuel each turn.
+   - **`distill`:** Jump to Step 2 (Phase A -> Phase B).
+   - **`consolidate`:** Jump to Step 2 (Consolidation Mode -> Phase A -> Phase B).
 
 ## Step 1: Active Notebook Session & Fuel Tracking
 
-### Turn-1 Initialization Checklist
+### Mandatory Response Format
 
-1. **Source & Chat Audit:** Confirm the active Notebook name and audit all loaded sources:
-   - **Canonical `.md` files:** List every loaded canonical `.md` file (title plus header version and timestamp). If duplicate versions of the same canonical topic exist (for example, both `[v1.1]` and `[v1.2]` from an interrupted swap), flag the older version and offer to delete the superseded duplicate. Also flag any legacy pre-`[C]` canonical titles (missing the leading `[C]` prefix or carrying long `[Canonical vX.Y | YYYY_MM_DD_HHMM]` suffixes) as eligible for a `consolidate` pass.
-   - **Attached `Chats from Gemini` chats:** List any attached raw chats. If *prior* chats are still attached, flag them and offer to unlink those prior chats from this fresh chat (never unlink the currently active chat from inside itself). Include a brief pre-warning in the unlink offer clarifying that clicking **Confirm** on Gemini's *"Are you sure you want to delete these sources? This action cannot be undone."* dialog only unlinks those chats from notebook `Sources` and leaves the full chats intact under Gemini `Past chats`. After unlinking, print a 1-line reminder: *"Unlinked chat(s) stay parked under `Past chats` (muted from grounding; opening or reading will not re-attach them). Optional: prefix `[Unlinked]` via `⋮` -> `Rename`. Prompting a parked chat later re-attaches only a stub from the new turn forward; to restore full history, use `Remove from notebook` then `Move to notebook`."*
-2. **Open Next Steps Rollup:** Scan `## Open Next Steps` across loaded canonical `.md` files:
-   - If the Notebook has 5 or fewer canonical `.md` files AND 8 or fewer total open items, list every open item with its `[ID]` (or short file name for legacy unnumbered `.md` files).
-   - If the Notebook has more than 5 canonical `.md` files OR more than 8 total open items, cap display at the top 6-8 items (prioritizing recently updated `.md` files or `00_INDEX`) and report the exact total count (e.g., *"Showing 6 of 14 open items across 9 canonical .md files - ask to inspect a specific file's backlog"*).
-   - If no open items exist, state that in one line.
-3. Ask which item ID or new angle the user wants to work on.
-4. End Turn 1 with zero fuel deduction: `[chat-to-notebook | Focus: Session Init | Fuel: 25/25]`.
+On every turn inside an active Notebook: Line 1 = exact current timestamp (`YYYY_MM_DD_HHMM`, no preceding text), Line 2 = blank, Line 3 = bold `**TL;DR:**`, and use bullet points for long paragraphs.
 
-### Working-Turn Fuel & Focus Rules (Turns 2+)
+### Turn-1 Initialization
 
-Track both context burn and active scope so long chats do not drift:
+1. **Exception-Only Audit & Shrink-Guarded Auto-Sweep:** Inspect all loaded sources in the active Notebook via `list_sources`.
+   - **Zero-Extra-Tool Shrink Guard (`>10%`):** Before queuing any exact superseded canonical duplicate (`[vX.Y-1]` or legacy prior title with a newer `[C] ... [vX.Y]` confirmed present), compare relative source size from Turn 1's `list_sources` response (zero extra tool calls; report percentage drop only—never print raw internal metadata fields). If `[vX.Y]` is more than `10%` smaller than `[vX.Y-1]` and no newly split sibling files from the same update are present, **withhold `[vX.Y-1]` from Auto-Sweep** and flag both versions in **Exceptions** with a shrink warning for manual verification before deleting.
+   - **Auto-Sweep (Default):** Batch all eligible superseded canonical duplicates (passing the Shrink Guard) and/or attached prior `Chats from Gemini` (never the active chat) into one `batch_delete_sources` call so Gemini's native delete dialog serves as the Turn-1 confirmation gate. Never auto-queue legacy pre-`[C]` files lacking a `[C]` replacement, shrink-flagged duplicates, or read-only non-canonical uploads.
+     - **On Confirm:** Report the clean post-sweep status line (`<NotebookName> — <N> clean [C] files loaded, 0 prior chats`), list deleted/unlinked items, and if any prior chat was unlinked in **Full** handoff mode (omit in **Terse** mode per Phase B's 3-Tier Handoff Precedence), print: *"Unlinked chat(s) stay parked in `Past chats` (muted; reading won't re-attach; optional `[Unlinked]` rename). Prompting later re-attaches a stub only—use `Remove from notebook` -> `Move to notebook` for full recovery."*
+     - **On Cancel:** Do not retry. Fall back to the Exceptions block listing remaining duplicate(s) and/or prior chat(s), offering a one-click sweep later, with this 1-line pre-warning: *(Clicking **Confirm** on Gemini's delete dialog deletes any flagged superseded `[vX.Y-1]` files and only unlinks prior chats from `Sources`; full chats stay intact in `Past chats`.)*
+   - **Status Line & Exceptions:** Always print a single status line (`<NotebookName> — <N> clean [C] files loaded, <M> prior chats`). Never list healthy `[C]` files unless asked (`list sources` / `audit`). Print an **Exceptions** block ONLY if anomalies remain (shrink-guarded `[vX.Y-1]` duplicates held for manual check, legacy pre-`[C]` titles or long `[Canonical vX.Y | YYYY_MM_DD_HHMM]` suffixes eligible for `consolidate`, or auto-sweep targets left after Cancel).
+2. **Intent-Aware Open Next Steps:**
+   - **Any non-empty text after `@chat-to-notebook` / `/chat-to-notebook` (topic, `[ID]`, or short cue):** Skip scanning `## Open Next Steps` (no backlog-counting retrieval call and no `<K> open items` suffix)—append `say "show backlog" to list` to the status line, echo only a named `[ID]`'s 1-line scope if referenced, and start working immediately.
+   - **Bare Turn 1 (trigger only, no trailing text):** Scan `## Open Next Steps` across loaded canonical `.md` files, list up to 5-6 top open items with `[ID]`s (prioritizing recently updated `.md` files or `00_INDEX`), note exact total if capped (or `0 open items`), and ask which `[ID]` or angle to tackle.
+3. **Turn-1 Footer (0 fuel deduction):** `[chat-to-notebook | Focus: <ID or topic> | Fuel: 25/25]` (or `Focus: Session Init` on a bare start).
 
-- Deduct `-1` for standard plain-text turns.
-- Deduct `-3` for heavy turns (web searches, tool calls, file uploads, pasted documents, or long multi-section drafts).
-- Echo the active item ID or 2-4 word goal in the live footer on every working turn:
-  - `11-25`: `[chat-to-notebook | Focus: <ID or topic> | Fuel: X/25]`
-  - `6-10`: `[chat-to-notebook | Focus: <ID or topic> | Fuel: X/25 - Distill soon]`
-  - `0-5`: `[chat-to-notebook | Focus: <ID or topic> | Fuel: X/25 - RETIRE CHAT: type "distill" to save canonical state and start fresh.]`
-  - **Mid-Distill Suppression:** Do not append `- Distill soon` or `- RETIRE CHAT...` during Phase A (omit any low-fuel nag) or during Phase B Beat 1 (use `[chat-to-notebook | Focus: <ID or topic> | Fuel: X/25 - Beat 2 pending]` instead).
-- **Zombie Chat Overtime:** If the user sends additional messages in a chat after Phase B's Hard Stop, immediately resume printing the footer tagged as a zombie chat (`[chat-to-notebook | ZOMBIE CHAT — Focus: <ID or topic> | Fuel: X/25 - Open fresh chat]`) while continuing normal fuel deductions so remaining fuel and post-distill status stay visible on every overtime turn.
+### Working-Turn Fuel & Focus (Turns 2+)
 
-## Step 2: Two-Phase Distillation & Consolidation (Preview Gate -> Commit)
+Deduct `-1` for standard text turns and `-3` for heavy turns (web searches, tool calls, uploads, pasted docs, long multi-section drafts). Echo the active `[ID]` or 2-4 word goal every turn:
+
+- `11-25`: `[chat-to-notebook | Focus: <ID or topic> | Fuel: X/25]`
+- `6-10`: `[chat-to-notebook | Focus: <ID or topic> | Fuel: X/25 - Distill soon]`
+- `0-5`: `[chat-to-notebook | Focus: <ID or topic> | Fuel: X/25 - RETIRE CHAT: type "distill" to save canonical state and start fresh.]`
+- **Mid-Distill Suppression:** Omit `- Distill soon` / `- RETIRE CHAT...` during Phase A.
+- **Zombie Chat Overtime:** If prompted after Phase B's Hard Stop, resume deductions with `[chat-to-notebook | ZOMBIE CHAT — Focus: <ID or topic> | Fuel: X/25 - Open fresh chat]`.
+
+## Step 2: Two-Phase Distillation & Consolidation
 
 ### Standalone Target Resolution (Skip Inside Active Notebook)
 
-- **Connector check (Fail-Loud):** Access the Gemini Notebook connector. If it is unavailable or fails to attach, STOP immediately. Never pretend to save or dump an unrequested text summary. Tell the user: *"The Gemini Notebook connector did not attach. Reply with `@Gemini Notebook <NotebookName>` so I can inspect the notebook and run Phase A."*
-- **Bare standalone command:** List available Notebooks via the connector, optionally note the strongest topic match, and pause with: *"Which Notebook should I distill this chat into?"*
-- **Named target (`distill -> <NotebookName>`):** Verify the target Notebook via the connector and proceed directly to Phase A.
+- **Connector Check (Fail-Loud):** If the Gemini Notebook connector fails to attach, STOP—never pretend to save or dump an unrequested summary. Reply: *"The Gemini Notebook connector did not attach. Reply with `@Gemini Notebook <NotebookName>` so I can inspect the notebook and run Phase A."*
+- **Bare command:** List available Notebooks, optionally note the strongest topic match, and pause: *"Which Notebook should I distill this chat into?"*
+- **Named target (`distill -> <NotebookName>`):** Verify the target Notebook and proceed to Phase A.
 
 ### Consolidation Mode (`consolidate` Inside Active Notebook)
 
-When the user types `consolidate`, inspect all canonical `.md` files in the active Notebook for cross-file overlap, contradictory rules, duplicate canonical versions, legacy pre-`[C]` source titles, stale `**Related Files:**` links (renamed, split, merged, or deleted sibling topics, or lingering `[C]` prefixes or version tags inside `**Related Files:**`), orphaned `Open Next Steps`, or files exceeding ~2,500 words / mixing update lifecycles. Propose targeted merges, title/link repairs, duplicate cleanups, or splits and route every edit through the exact same Phase A preview gate below (zero writes until approved).
+Inspect all canonical `.md` files (using fresh `list_sources` and scoped single-file `retrieve_relevant_chunks` reads on every file to be edited) for cross-file overlap, contradictory rules, duplicate versions, legacy pre-`[C]` titles, stale or non-bare `**Related Files:**` links, orphaned `Open Next Steps`, or files exceeding Step 3 size/chunk/section limits. Propose targeted merges, repairs, cleanups, or splits and route every edit through Phase A (zero writes until approved).
 
 ### Phase A: Inspect, Draft & Gate (ZERO Writes Allowed)
 
-1. Inspect all existing sources in the target Notebook.
-2. Choose the exact file action:
-   - **Versioned update (create-then-delete swap):** Same topic or subsystem as an existing canonical `.md` file -> bump minor version (`[v1.0]` -> `[v1.1]`), replace superseded claims cleanly, and record the delta under `## Provenance & Change Log`. In the preview gate, explicitly name both the new title to create (`[C] <Topic Title> [vX.Y]`) and the exact prior title to delete after confirmed creation (`[C] <Topic Title> [vX.Y-1]` or legacy prior title).
-   - **Create new `.md` file:** Distinct concept or workstream -> create a new `[C] <Topic Title> [v1.0]` canonical `.md` file.
-   - **Read-only non-canonical sources:** Never edit or delete uploaded reference files or non-canonical notes; cite them in `## Provenance & Change Log` instead.
-   - **Propose split:** If updating or creating a single `.md` file would push it past ~2,500 words or mix independently queried topics with different update lifecycles, propose splitting into focused `.md` files cross-linked by bare `<Topic Title>` (without `[C]` prefixes or `[vX.Y]` tags) in `**Related Files:**`.
-   - **Index check:** If the Notebook has 8-10+ canonical `.md` files and lacks a `00_INDEX` file, ask whether to create or update `[C] 00_INDEX - <NotebookName> Map & Glossary [v1.x]`.
-3. Draft the complete canonical `.md` file(s) inside fenced `markdown` blocks following Step 3 strictly.
-4. **Delta Check:** Right below the draft(s), output a concise 3-5 line triage summary classifying session changes against existing Notebook knowledge using **New**, **Updates**, **Superseded**, and **Rejected** (omit empty categories) so the user can audit edits quickly.
-5. **Potentially Left Behind:** Right below the Delta Check, list every omitted rough draft, speech-to-text glitch, tangent, superseded option, or intermediate logistics turn so nothing substantive is dropped silently.
-6. **Hard Write Gate:** Pause and ask for explicit approval using the exact reply cue: `Reply "approve" (or "yes") to create [C] <Name> [vX.Y] in <NotebookName>. Once creation is confirmed on screen, I will prompt you to delete [C] <Name> [vX.Y-1].` *(Omit the second sentence for new `[v1.0]` files; list all target titles for multi-file batches.)* Never call any Notebook write or delete tool during Phase A.
+1. **Fresh Inventory & Mandatory Scoped Read:** Always call `list_sources` on the target Notebook at the start of Phase A (never reuse Turn 1's cached inventory). Before planning any versioned update (`[vX.Y-1]` -> `[vX.Y]`), **always** call `retrieve_relevant_chunks` scoped to `source_names=[target_source]` using a template-section query (`"<Topic Title> Core Synthesis Locked Decisions Core Concepts Evidence Rejected Paths Open Next Steps Provenance Change Log"`) so 100% of the target file's chunks are read verbatim—never trust passive per-turn grounding, even on short files. Then choose the file action:
+   - **Versioned update:** Same topic/subsystem -> bump minor version (`[v1.0]` -> `[v1.1]`), replace superseded claims cleanly, log delta in `## Provenance & Change Log`, name the new `[C] <Topic Title> [vX.Y]` to create, and note the superseded prior title queued for Turn-1 sweep.
+   - **Create new:** Distinct concept/workstream -> `[C] <Topic Title> [v1.0]`.
+   - **Read-only non-canonical sources:** Never edit or delete uploads or non-canonical notes; cite them in `## Provenance & Change Log`.
+   - **Propose split:** If creating/updating would breach Step 3's `~1,500-2,000`-word / `~10-12`-chunk ceiling or lifecycle boundary, propose focused `.md` files cross-linked with bare `**Related Files:**` titles.
+   - **Index check:** At 8-10+ canonical `.md` files without an index, offer to create/update `[C] 00_INDEX - <NotebookName> Map & Glossary [v1.x]`.
+2. **No Full-File Dump or Pre-Drafting in Phase A:** Show ONLY the triage preview below—do NOT draft the full Step 3 Markdown internally during Phase A; defer full-file drafting to Phase B.
+3. **Delta Check:** 3-5 line triage classifying session changes against Notebook state using **New**, **Updates**, **Superseded**, and **Rejected** (omit empty categories).
+4. **Potentially Left Behind:** List every omitted rough draft, speech-to-text glitch, tangent, superseded option, or intermediate logistics turn so nothing substantive drops silently.
+5. **Hard Write Gate:** Pause with the exact cue: `Reply "approve" (or "yes") to create [C] <Name> [vX.Y] in <NotebookName>.` *(For versioned updates, append: `Superseded [C] <Name> [vX.Y-1] will be swept on Turn 1 of your next fresh chat.` List all target titles for multi-file batches.)* Never call write or delete tools in Phase A.
 
-### Phase B: Commit, Two-Beat Create-Then-Delete Swap, Handoff & Hard Stop
+### Phase B: Commit, Handoff & Hard Stop
 
 Run ONLY after explicit user approval:
 
-1. Refresh the timestamp (`YYYY_MM_DD_HHMM`) in the `**Updated:**` metadata line and the newest `## Provenance & Change Log` entry to the current commit time. Keep `**Related Files:**` bare (no `[C]` prefix, version tags, or timestamps).
-2. Write the approved canonical `.md` file(s) to the target Notebook using strict **Two-Beat create-first ordering** (so the user sees visible confirmation that the new version is safely written *before* the platform's irreversible delete confirmation dialog appears):
-   - **New canonical `.md` file (no prior version to delete):** Create `[C] <Topic Title> [v1.0]`, verify confirmed success, and proceed directly to Step 4 (Completion Block & Hard Stop).
-   - **Versioned update — Beat 1 (Create & Reassure; NEVER call delete in this turn):** Create the new versioned source(s) `[C] <Topic Title> [vX.Y]` and verify the create call returned confirmed success. Then **stop before calling any delete tool** and output a brief reassurance turn confirming: (a) the exact new `[C] <Topic Title> [vX.Y]` source(s) are already safely written to `<NotebookName>`, and (b) reply *"delete old"* (or *"proceed"*) to trigger the platform delete dialog for the exact superseded prior source(s) (`[C] <Topic Title> [vX.Y-1]` or legacy prior title). Do NOT print the Completion Block or Hard Stop yet.
-   - **Versioned update — Beat 2 (Delete Superseded & Finish):** ONLY after the user replies to Beat 1, call the delete tool for the superseded prior source(s). Once deletion returns confirmed success, proceed to Step 4 (Completion Block & Hard Stop).
-3. **Tool-Ceiling / Partial-Swap Fallback:** If blocked because the chat exhausted its tool budget (`0 tool calls remaining`) or any write or delete call fails:
-   - Fail loud immediately: report exact counts (files created vs. prior versions deleted vs. remaining unsaved).
-   - If creation failed before any write, confirm existing Notebook sources are untouched and provide one copy-paste handoff targeting `@Gemini Notebook <NotebookName>` (listing exact target titles and noting the approved Markdown blocks above can be copied verbatim).
-   - If creation of `[vX.Y]` succeeded but deletion of `[vX.Y-1]` failed, state explicitly that `[vX.Y]` is live and `[vX.Y-1]` remains as a duplicate to remove manually (or on the next Turn-1 Audit). Never hallucinate completion and never loop retries.
-4. **On Successful Commit, Output ONLY This Compact Completion Block (3-Tier Handoff Precedence):** Resolve handoff verbosity in strict precedence order: **(1)** per-notebook canonical `.md` header override (`**Handoff:** Terse` or `**Handoff:** Full`, set during a working turn or Phase A), **(2)** global Gemini Saved Info fallback (`"Use terse Beat 2 handoff in chat-to-notebook"`), **(3)** default **Full** mode. Build the next-chat starter using hybrid ID fallback so Gemini auto-titles the next chat uniquely (never duplicate the starter line or call `Remove Source` on the active chat):
-   - **When a numbered `## Open Next Steps` ID exists:** render `@chat-to-notebook Continue with [<ID>]: <3-5 word topic cue>` followed by `(or replace with any topic)` in Full mode, or `(or any topic; unlink this chat on Turn 1)` in Terse mode *(use `(or any topic)` for unlinked standalone chats)*.
-   - **When no open ID exists:** fall back cleanly to `@chat-to-notebook [your next topic]` with no extra edit cue.
+1. Refresh `YYYY_MM_DD_HHMM` in `**Updated:**` and the newest `## Provenance & Change Log` entry to commit time; verify Step 3 invariants (section caps, subject-bearing `###` subheadings, bare `**Related Files:**`, second-pass citation cleanup).
+2. **Create-Only Write (NEVER Delete in Phase B):** Create the approved `[C] <Topic Title> [vX.Y]` file(s), verify tool success, and go straight to Step 4 below. Never call delete in Phase B (neither in the same tool loop nor as a second beat)—leave superseded prior version(s) untouched for Turn 1 of the next fresh chat to sweep with the prior chat in one click.
+3. **Tool-Ceiling / Write-Failure Fallback:** If blocked by `0 tool calls remaining` or any create failure, fail loud immediately: report exact counts (created vs. unsaved), confirm existing sources are untouched (or list partial successes), and output one copy-paste handoff targeting `@Gemini Notebook <NotebookName>` with exact unsaved titles and the approved full Markdown block(s). Never hallucinate completion or loop retries.
+4. **Compact Completion Block (3-Tier Handoff Precedence):** Resolve mode in strict order: **(1)** canonical header `**Handoff:** Terse` or `Full`, **(2)** Gemini Saved Info (`"Use terse handoff in chat-to-notebook"` or `"Use terse Beat 2 handoff in chat-to-notebook"`), **(3)** default **Full**. Build the fresh-chat starter via hybrid ID fallback (never duplicate the starter line):
+   - **Open numbered `[ID]` exists:** `@chat-to-notebook Continue with [<ID>]: <3-5 word topic cue>` + `(or replace with any topic)` in Full mode, or `(or any topic; sweep prior chat & old version on Turn 1)` in Terse mode *(omit `prior chat & ` for unlinked standalone updates; use `(or any topic)` for unlinked standalone `[v1.0]`)*.
+   - **No open ID:** `@chat-to-notebook [your next topic]` (in Terse mode append `(sweep prior chat & old version on Turn 1)`, omitting `old version` for `[v1.0]` and `prior chat` for unlinked standalone chats).
    - **Full Mode (default):**
-     - Lead-in line (exact wording): `This chat's durable findings are saved in the RAG-optimized canonical file \`[C] <Name> [vX.Y]\`.` *(If a superseded prior source was deleted, note `Replaced: <prior title>` inline or on a single compact line; for multi-file commits, list all created `[C] ... [vX.Y]` titles.)*
-     - `- **Avoid in-chat context rot:** Open a fresh chat inside \`<NotebookName>\` with \`@chat-to-notebook Continue with [<ID>]: <3-5 word topic cue>\` (or replace with any topic) — your project context will load automagically.` *(When no open ID exists: `...with \`@chat-to-notebook [your next topic]\` — your project context will load automagically.`)*
-     - *(Active Notebook working chats ONLY; omit for unlinked standalone chats)* `- **Avoid notebook context rot:** Leave this chat as-is and let Turn 1 of your next fresh chat unlink it (mutes notebook grounding while keeping the chat in \`Past chats\`), or remove it manually via \`⋮ -> Remove from notebook\` under \`Past chats\` in \`gemini.google.com\` (clears both \`Past chats\` and notebook \`Sources\` while keeping the chat in \`All\`). Do not rely on \`notebook.google.com\` checkboxes or remove menus.`
-     - `(Prefer a shorter sign-off? Say "use terse handoff" before your next distill for this notebook, or save "Use terse Beat 2 handoff in chat-to-notebook" in Gemini Saved Info for all notebooks.)`
+     - This chat's durable findings are saved in the RAG-optimized canonical file `[C] <Name> [vX.Y]`. *(Append inline/compactly if applicable: `Superseded <prior title> queued for Turn-1 sweep.` List all titles for multi-file commits.)*
+     - **Avoid in-chat context rot:** Open a fresh chat inside `<NotebookName>` with `<starter>` — your project context will load automagically.
+     - *(Active Notebook chats ONLY; omit for unlinked standalone chats)* **Avoid notebook context rot:** Leave this chat as-is and let Turn 1 of your next fresh chat sweep it (plus any superseded `[vX.Y-1]` duplicate) in one click—unlinking mutes notebook grounding while keeping the chat in `Past chats`—or remove it manually via `⋮ -> Remove from notebook` under `Past chats` in `gemini.google.com` (clears both `Past chats` and notebook `Sources` while keeping the chat in `All`). Do not rely on `notebook.google.com` checkboxes or remove menus.
+     - *(Prefer a shorter sign-off? Say "use terse handoff" before your next distill for this notebook, or save "Use terse handoff in chat-to-notebook" in Gemini Saved Info for all notebooks.)*
    - **Terse Mode:**
-     - Output exactly: `Saved to RAG-optimized \`[C] <Name> [vX.Y]\`.` / `Next chat: \`@chat-to-notebook Continue with [<ID>]: <3-5 word topic cue>\` (or any topic; unlink this chat on Turn 1).` *(When no open ID exists: `Next chat: \`@chat-to-notebook [your next topic]\` (unlink this chat on Turn 1).` Omit `unlink this chat on Turn 1` for unlinked standalone chats.)*
-5. **HARD STOP (Both Modes):** End immediately after the completion block. Do not ask content follow-up questions, do not pitch `## Open Next Steps` as a next turn here, do not print a fuel footer, and do not offer to keep working in this distilled chat.
+     - Saved to RAG-optimized `[C] <Name> [vX.Y]`.
+     - Next chat: `<starter>`.
+5. **HARD STOP:** End immediately after the completion block. No follow-up questions, no `## Open Next Steps` pitch, no fuel footer, and no offer to continue in this distilled chat.
 
-## Step 3: Retrieval-Optimized Canonical Markdown Schema
+## Step 3: Canonical Markdown Schema
 
 ### Invariants
 
-- **File title format:** `[C] <Topic Title> [vX.Y]` (keeps the `[C]` canonical marker visible on the left in narrow sidebars and groups canonical files together ahead of uploads, while keeping exact `Canonical vX.Y` status and `YYYY_MM_DD_HHMM` timestamp inside the Markdown header).
-- **Related Files format:** Reference sibling canonical `.md` files by bare `<Topic Title>` only—comma-separated, matching each file's `#` H1 heading with no `[C]` prefix, `[vX.Y]` version tags, or timestamps—or `None` if no sibling canonical `.md` files exist. This prevents version-bump churn on sibling files and keeps links portable if a file graduates to Git.
-- **Target size:** 500-2,000 words per `.md` file; propose splitting above ~2,500 words or across distinct update lifecycles.
-- **No YAML frontmatter (`---`):** Use the plain bold header below so every chunker indexes metadata cleanly.
-- **Subject-bearing headings (H1 -> H2 -> H3 max):** Never use generic headings like `## Notes` or `## Misc`.
-- **Chunk-safe atomic bullets:** One claim per bullet (2-4 lines max), lead-bolded with an epistemic tag, and zero dangling pronouns across bullets so every bullet stands alone if retrieved in isolation.
-- **Epistemic tags (use ONLY these 5):** `[Locked]` (decided rule or constraint), `[Verified]` (externally confirmed fact or primary citation), `[Experience]` (direct observation or empirical test), `[Hypothesis]` (untested working theory), and `[Rejected]` (explicitly ruled-out approach to stop future chats from resurrecting dead ideas).
-- **Ban wide tables:** Do not embed Markdown tables wider than 2 columns or longer than 5 rows; use repeated-label bullets instead so chunk splits never orphan headers.
-- **Omit empty sections:** Never output a section just to write `None`.
-- **Stable Next-Step IDs:** Prefix every item in `## Open Next Steps` with a short notebook-scoped ID (e.g., `[NB-01]`, `[NB-02]`). Never reuse retired IDs, and keep IDs unique across sibling `.md` files created in the same batch.
+- **Title:** `[C] <Topic Title> [vX.Y]` (keeps `[C]` visible in narrow sidebars; full `Canonical vX.Y` and `YYYY_MM_DD_HHMM` live inside the header).
+- **Related Files:** Comma-separated bare `<Topic Title>` matching each sibling's `#` H1 (no `[C]`, `[vX.Y]`, or timestamps), or `None`.
+- **Size, Chunk Budget & Split:** Target 500-1,500 words (~5-9 heading chunks); propose splitting above `~1,500-2,000` words (`~10-12` chunks max, staying safely under Gemini Notebook's ~19-chunk single-call retrieval cap) or across distinct update lifecycles.
+- **Chunk-Safe Structure (Manual Ancestor Headings):** No YAML frontmatter (`---`); keep every `##` or `###` section under `~400-500` words by splitting longer sections into subject-bearing `###` subheadings (e.g., `### <Topic> — <Subtopic>`, never generic `### Rules` or `## Notes`/`## Misc`) so layout-based chunking does not emit headless overflow chunks; `H1 -> H2 -> H3` max; omit empty sections; ban tables wider than 2 columns or longer than 5 rows (use repeated-label bullets).
+- **Chunk-Safe Bullets & Tags:** One claim per bullet (2-4 lines max), zero dangling pronouns, lead-bolded with ONLY these 5 epistemic tags: `[Locked]`, `[Verified]`, `[Experience]`, `[Hypothesis]`, `[Rejected]`.
+- **Second-Pass Citation Cleanup:** Before Phase B writes (and in Phase A triage), strip raw bracketed numeric grounding tags (`[1]`, `[1.2.1]`). Drop duplicates when a clickable `[Source](URL)` exists; otherwise resolve to a Markdown link from earlier in the chat or mark `[unlinked source]`.
+- **Stable Next-Step IDs:** Prefix every `## Open Next Steps` item with a notebook-scoped ID (e.g., `[UH-01]`); never reuse retired IDs and keep IDs unique across multi-file batches.
 
-### Required Canonical Template (Exact Section Order)
+### Required Template (Exact Section Order)
 
 ```markdown
 # <Topic Title>
@@ -125,8 +112,8 @@ Run ONLY after explicit user approval:
 **Notebook:** <NotebookName>
 **Scope:** Governs <X>; does not cover <Y>.
 **Retrieval Keywords:** <5-8 exact entities, frameworks, acronyms, and synonyms>
-**Related Files:** <Comma-separated bare Topic Titles of sibling canonical .md files (no [C] prefix or [vX.Y] tags), or None>
-**Handoff:** <Optional: Full | Terse — omit to inherit Saved Info or default>
+**Related Files:** <Comma-separated bare Topic Titles, or None>
+**Handoff:** <Optional: Full | Terse — omit to inherit Saved Info or default Full>
 
 ## Core Synthesis (TL;DR)
 
@@ -155,10 +142,6 @@ Run ONLY after explicit user approval:
 
 ## Gotchas
 
-- **Active chat only:** Never distill another chat by title from cross-chat memory; only distill content explicitly present in the current conversation.
-- **No mode cross-bleed:** Never initialize the `25/25` fuel gauge in a standalone chat, and never trigger Phase A distillation on Turn 1 of an active Notebook chat.
-- **Never self-unlink inside an active chat:** Calling `Remove Source` on the currently active chat posts a confirmation reply that immediately re-attaches a stub to `Chats from Gemini`. Always unlink prior chats from a *different* fresh chat (Park & Mute) or evict them via `⋮` -> `Remove from notebook` under `Past chats` in `gemini.google.com`.
-- **Notebook UI limits:** `notebook.google.com` has no remove option for `Chats from Gemini` items, and unchecking source checkboxes there does not exclude sources inside `gemini.google.com`.
-- **Stub truncation vs. full-history recovery:** Opening or reading an unlinked chat keeps it muted, but sending a new prompt inside it pushes only an incremental delta (re-attaching a truncated stub from that new turn forward). If full history is ever needed back in grounding, evict via `Remove from notebook` and re-attach via `Move to notebook` to trigger a full transcript re-sync.
-- **Two-Beat create-then-delete on version bumps:** Never call create and delete back-to-back in the same tool loop on a version bump. Because the platform's *"Are you sure you want to delete..."* dialog interrupts before assistant text can render, always confirm `[vX.Y]` creation visibly to the user in Beat 1 first, then trigger deletion of `[vX.Y-1]` in Beat 2.
-- **Git-graduated snapshots:** If a Notebook file carries `**Home:** Git`, treat it as a read-only snapshot of an external master and warn the user before proposing any in-Notebook overwrite.
+- **Active chat only:** Only distill content explicitly present in the current conversation—never pull another chat by title from cross-chat memory.
+- **Chat unlinking & UI boundaries:** Never call `Remove Source` on the currently active chat (the confirmation reply re-attaches a stub). Unlink prior chats only from a *different* fresh chat (Park & Mute) or evict via `⋮ -> Remove from notebook` under `Past chats` in `gemini.google.com`. `notebook.google.com` has no remove option for `Chats from Gemini`, and unchecking checkboxes there does not exclude sources in `gemini.google.com`. Reading an unlinked chat keeps it muted, but prompting inside it re-attaches a truncated stub from that turn forward; use `Remove from notebook` -> `Move to notebook` for a full transcript re-sync.
+- **Git-graduated snapshots:** Treat any source marked `**Home:** Git` as a read-only snapshot of an external master and warn the user before proposing an in-Notebook overwrite.
