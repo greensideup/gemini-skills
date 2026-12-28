@@ -12,7 +12,7 @@ Verified, drop-in custom skills for **Google Gemini Apps**, structured under the
 
 | Skill | Version | Target Runtime | Purpose |
 |---|---|---|---|
-| [`chat-to-notebook`](./skills/chat-to-notebook/SKILL.md) | `v2.2.0` | Gemini Apps (Web) + Gemini Notebooks | Manages active Gemini Notebook sessions (Turn-1 source/chat audit, Open Next Steps rollup, focus tracking, and a 25-point context fuel gauge) and distills or consolidates chats into retrieval-optimized, versioned canonical `.md` files. |
+| [`chat-to-notebook`](./skills/chat-to-notebook/SKILL.md) | `v2.2.1` | Gemini Apps (Web) + Gemini Notebooks | Manages active Gemini Notebook sessions (strictly read-only Turn-1 source/chat audit with Turn-2 Shrink-Guarded Auto-Sweep, intent-aware Open Next Steps, focus tracking, and a 25-point context fuel gauge) and distills or consolidates chats into retrieval-optimized, versioned canonical `.md` files. |
 
 ---
 
@@ -62,10 +62,10 @@ Open a fresh chat **inside an active Gemini Notebook** and send:
 @chat-to-notebook
 ```
 
-Gemini confirms the active Notebook name, lists loaded canonical `.md` files (and any raw `Chats from Gemini` attachments), rolls up `## Open Next Steps` (capped at 6–8 prioritized items with an exact total count on larger notebooks), asks which item ID you want to work on, and starts fuel tracking at `25/25` without running distillation early.
+Gemini stays strictly read-only on Turn 1 (preserving clean chat auto-titling), prints an exception-only status line for loaded canonical `[C]` files and prior chats, applies a `>10%` Shrink Guard before queuing superseded versions and prior chats for Turn-2 Auto-Sweep, surfaces intent-aware `## Open Next Steps` (up to 5–6 top items on a bare start, or skips backlog scanning when you include a topic or `[ID]`), and starts fuel tracking at `25/25` without running distillation early.
 
 ### 2. Active Notebook Session — Working Turns (Turns 2+)
-Work normally in the thread (for example, `"Let's work through [NB-02] and compare caching strategies."`). The skill deducts `-1` for standard plain-text turns and `-3` for heavy turns (web searches, tool calls, file uploads, pasted documents, or long multi-section drafts), appending a live footer to every response:
+Work normally in the thread (for example, `"Let's work through [NB-02] and compare caching strategies."`). On Turn 2 (once the chat title is locked), any queued superseded `[vX.Y-1]` files and prior chats fire in a single Shrink-Guarded Auto-Sweep prompt (confirming cleans up in one click; canceling falls back to Exceptions). The skill deducts `-1` for standard plain-text turns and `-3` for heavy turns (web searches, tool calls, file uploads, pasted documents, or long multi-section drafts), appending a live footer to every response:
 
 ```text
 [chat-to-notebook | Focus: Session Init | Fuel: 25/25]
@@ -81,8 +81,8 @@ When fuel is low or a workstream is complete, send:
 distill
 ```
 
-* **Phase A (Zero Writes):** Inspects existing Notebook sources, drafts updated or new canonical `.md` block(s) with chunk-safe bullets and epistemic tags (`[Locked]`, `[Verified]`, `[Experience]`, `[Hypothesis]`, `[Rejected]`), appends a `Delta Check` and `Potentially Left Behind` section listing omitted rough drafts or tangents, and waits for your explicit approval.
-* **Phase B (After You Approve):** Refreshes commit timestamps, writes the approved `.md` file(s) using safe Two-Beat create-then-delete versioning (or fails loud with exact counts and a fresh-chat handoff on tool limits), prints a compact completion block with a next-chat starter, and stops immediately.
+* **Phase A (Zero Writes):** Runs a fresh `list_sources` and mandatory single-file scoped `retrieve_relevant_chunks` read on any file being updated, presents a triage preview (`Delta Check` + `Potentially Left Behind`) without pre-dumping full Markdown, and waits for your explicit approval.
+* **Phase B (After You Approve):** Drafts full chunk-safe canonical `.md` block(s) with epistemic tags (`[Locked]`, `[Verified]`, `[Experience]`, `[Hypothesis]`, `[Rejected]`), refreshes commit timestamps, creates the approved `[C] <Topic Title> [vX.Y]` file(s) without deleting in Phase B (deferring superseded `[vX.Y-1]` cleanup to Turn 2 of the next fresh chat), sanitizes any blocked URL(s) to plain text for one automatic retry if `batch_create_sources` returns `PERMISSION_DENIED` (otherwise failing loud with exact counts and a fresh-chat handoff), prints a compact completion block with a next-chat starter, and stops immediately.
 
 ### 4. Standalone Chat — Distill to a Named Notebook
 Inside any regular (non-Notebook) Gemini chat, send:
@@ -111,7 +111,7 @@ greensideup/gemini-skills/
 ├── .github/workflows/release-zips.yml   # skills-ref validation + Gemini-clean release ZIPs
 ├── skills/
 │   └── chat-to-notebook/
-│       ├── SKILL.md                     # Public v2.2.0 skill (plain Markdown)
+│       ├── SKILL.md                     # v2.2.1 skill (plain Markdown)
 │       └── evals/                       # Excluded from release ZIPs
 │           ├── BASELINE.md              # Evaluation protocol & baseline scorecard
 │           ├── output_cases.json        # Behavioral regression assertions

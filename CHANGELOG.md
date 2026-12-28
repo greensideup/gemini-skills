@@ -15,6 +15,18 @@ This repository follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ---
 
+## [chat-to-notebook-v2.2.1] - 2026-12-28
+
+Hardens active Notebook session hygiene and Phase B commit resilience in `skills/chat-to-notebook/SKILL.md` with Patch #10 (strictly read-only Turn 1 + Turn-2 Shrink-Guarded Auto-Sweep) and Patch #11 (Phase B Step 3 `PERMISSION_DENIED` single-retry URL sanitization), and aligns `README.md` with the `v2.2.1` workflow.
+
+### Changed
+- **Patch #10 — Strictly Read-Only Turn 1 & Turn-2 Shrink-Guarded Auto-Sweep (`GS-26`):** Moved all `batch_delete_sources` cleanup off Turn 1 so Gemini's native delete confirmation dialog never hijacks sidebar auto-titling. Turn 1 now uses `list_sources` only, enforces a zero-extra-tool `>10%` Shrink Guard before queuing superseded `[vX.Y-1]` files and prior `Chats from Gemini`, prints a compact `Pending Turn-2 auto-sweep` notice, and batches queued targets into one confirmation prompt on Turn 2 (with Cancel falling back to Exceptions without auto-retrying).
+- **Unified Option A Baseline (`GS-22`):** Standardized create-only Phase B commits (deferring old-version sweep to the next fresh chat's Turn 2), mandatory single-file scoped `retrieve_relevant_chunks` reads before versioned updates, triage-only Phase A previews (`Delta Check` + `Potentially Left Behind`), and intent-aware Turn-1 Open Next Steps (5–6 item cap on bare starts; skips backlog scanning when trailing intent is provided).
+
+### Fixed
+- **Patch #11 — Phase B Step 3 `PERMISSION_DENIED` Single-Retry URL Sanitization:** When `batch_create_sources` fails with `PERMISSION_DENIED` on an inaccessible URL, preserves all other clickable links, converts only the flagged URL(s) (and links on that same blocked domain) to plain text while keeping title/context, retries the create call once, and notes sanitized URL(s) in the completion block; any subsequent failure still fails loud with exact counts and a copy-paste handoff.
+- **Markdown Tilde Formatting:** Unescaped `\~` to `~` in Step 3's chunk-budget invariant (`~5-9 heading chunks`, `~19-chunk`).
+
 ## [chat-to-notebook-v2.2.0] - 2026-12-19
 
 Renames `notebook-distill` to `chat-to-notebook` (`skills/chat-to-notebook/SKILL.md`), hardens Notebook session management and versioning safety, standardizes `@` skill invocation, and adds a reusable offline smoke-test runbook template.
